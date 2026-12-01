@@ -1,0 +1,200 @@
+import { useEffect, useMemo, useState } from 'react'
+import type { Kind, Txn } from '../lib/types'
+import { actions, useData } from '../lib/store'
+import { catsOf, groupsOf, savingCats } from '../lib/budget'
+import { fmtShort, today } from '../lib/dates'
+import { fmt } from '../lib/money'
+import { ConfirmDelete, Icon, Seg } from './ui'
+
+export interface EntryInit {
+  txn?: Txn
+  kind?: Kind
+  categoryId?: string
+}
+
+const KINDS: [Kind, string][] = [
+  ['expense', '支出'],
+  ['deposit', '存入存款'],
+  ['withdraw', '動用存款'],
+]
+
+/** Quick entry form. `sheet` = full-screen with keypad (phone), `panel` = always-on side panel (desktop). */
+export function Entry({ mode, init, onDone }: { mode: 'sheet' | 'panel'; init?: EntryInit; onDone?: () => void }) {
+  const data = useData()
+  const editing = init?.txn
+  const [kind, setKind] = useState<Kind>(editing?.kind ?? init?.kind ?? 'expense')
+  const [amount, setAmount] = useState(editing && editing.amount > 0 ? String(editing.amount) : '')
+  const [categoryId, setCategoryId] = useState(editing?.categoryId ?? init?.categoryId ?? data.settings.quickCategoryIds[0] ?? '')
+  const [date, setDate] = useState(editing?.date ?? today())
+  const [note, setNote] = useState(editing?.note ?? '')
+  const [showAll, setShowAll] = useState(false)
+  const [saved, setSaved] = useState(false)
+
+  const isSaving = kind !== 'expense'
+  const allowed = useMemo(
+    () => (isSaving ? savingCats(data) : groupsOf(data, 'expense').flatMap((g) => catsOf(data, g.id))),
+    [data, isSaving],
+  )
+  const quick = isSaving ? allowed : allowed.filter((c) => data.settings.quickCategoryIds.includes(c.id))
+
+  // Keep the chosen category valid when switching between expense and savings
+  useEffect(() => {
+    if (!allowed.some((c) => c.id === categoryId)) setCategoryId((isSaving ? allowed[0]?.id : quick[0]?.id ?? allowed[0]?.id) ?? '')
+  }, [allowed, categoryId, isSaving, quick])
+
+  const value = Number(amount || 0)
+  const canSave = value > 0 && !!categoryId && !!date
+
+  function press(k: string) {
+    setSaved(false)
+    if (k === 'del') return setAmount((a) => a.slice(0, -1))
+    setAmount((a) => (a + k).replace(/^0+/, '').slice(0, 9))
+  }
+
+  function save() {
+    if (!canSave) return
+    if (editing) {
+      actions.updateTxn({ ...editing, kind, amount: value, categoryId, date, note: note.trim(), status: 'confirmed' })
+    } else {
+      actions.addTxn({ kind, amount: value, categoryId, date, note: note.trim(), billId: null, period: null, status: 'confirmed' })
+    }
+    if (mode === 'panel' && !editing) {
+      setAmount('')
+      setNote('')
+      setSaved(true)
+    }
+    onDone?.()
+  }
+
+  const chipList = showAll && !isSaving ? null : quick
+  return (
+    <form
+      className={`flex flex-col gap-3 ${mode === 'sheet' ? 'flex-1' : ''}`}
+      onSubmit={(e) => {
+        e.preventDefault()
+        save()
+      }}
+    >
+      <Seg label="類型" value={kind} options={KINDS} onChange={setKind} />
+
+      {editing?.status === 'estimated' && <p className="text-sm text-plum">這筆是固定費用自動產生的預估值，請改成實際扣款金額後儲存。</p>}
+
+      <label className="flex items-baseline justify-end gap-2 border-b border-ink py-1">
+        <span className="num text-muted text-sm">NT$</span>
+        <input
+          id={`amount-${mode}`}
+          aria-label="金額"
+          className="num text-ink text-4xl text-right bg-transparent w-full outline-none"
+          inputMode={mode === 'sheet' ? 'none' : 'numeric'}
+          autoComplete="off"
+          placeholder="0"
+          value={amount ? fmt(value) : ''}
+          onChange={(e) => {
+            setSaved(false)
+            setAmount(e.target.value.replace(/[^\d]/g, '').replace(/^0+/, '').slice(0, 9))
+          }}
+        />
+      </label>
+
+      <div className="flex flex-col gap-2">
+        {chipList ? (
+          <div className="flex flex-wrap gap-1.5">
+            {chipList.map((c) => (
+              <button type="button" key={c.id} className="chip" aria-pressed={c.id === categoryId} onClick={() => setCategoryId(c.id)}>
+                {c.name}
+              </button>
+            ))}
+            {/* Show the current category even if it is not a quick one */}
+            {!chipList.some((c) => c.id === categoryId) && categoryId && (
+              <button type="button" className="chip" aria-pressed="true">
+                {allowed.find((c) => c.id === categoryId)?.name}
+              </button>
+            )}
+            {!isSaving && (
+              <button type="button" className="chip" onClick={() => setShowAll(true)}>
+                更多 …
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-2 border border-hair p-2 max-h-64 overflow-y-auto">
+            {groupsOf(data, 'expense').map((g) => (
+              <div key={g.id} className="flex flex-col gap-1">
+                <span className="lbl">{g.name}</span>
+                <div className="flex flex-wrap gap-1.5">
+                  {catsOf(data, g.id).map((c) => (
+                    <button
+                      type="button"
+                      key={c.id}
+                      className="chip"
+                      aria-pressed={c.id === categoryId}
+                      onClick={() => {
+                        setCategoryId(c.id)
+                        setShowAll(false)
+                      }}
+                    >
+                      {c.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-col">
+        <label className="relative flex justify-between items-center border-b border-hair py-2 gap-3">
+          <span className="text-muted text-sm">日期</span>
+          <span className="num text-ink text-sm">{fmtShort(date)}</span>
+          {/* Native date picker stays invisible on top so the row shows our own date format */}
+          <input
+            id={`date-${mode}`}
+            type="date"
+            aria-label="日期"
+            className="absolute inset-0 opacity-0 cursor-pointer"
+            value={date}
+            onClick={(e) => e.currentTarget.showPicker?.()}
+            onChange={(e) => e.target.value && setDate(e.target.value)}
+          />
+        </label>
+        <label className="flex justify-between items-center border-b border-hair py-2 gap-3">
+          <span className="text-muted text-sm shrink-0">備註</span>
+          <input id={`note-${mode}`} className="bg-transparent text-right text-ink outline-none w-full" placeholder="選填" value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} />
+        </label>
+      </div>
+
+      {editing && (
+        <ConfirmDelete
+          onConfirm={() => {
+            actions.deleteTxn(editing.id)
+            onDone?.()
+          }}
+          label="刪除這筆"
+        />
+      )}
+
+      <div className={`flex flex-col gap-3 ${mode === 'sheet' ? 'mt-auto' : ''}`}>
+        {mode === 'sheet' && (
+          <div className="grid grid-cols-3 border-t border-l border-hair">
+            {['1', '2', '3', '4', '5', '6', '7', '8', '9', '00', '0', 'del'].map((k) => (
+              <button
+                type="button"
+                key={k}
+                onClick={() => press(k)}
+                aria-label={k === 'del' ? '刪除一位數' : k}
+                className="border-r border-b border-hair bg-card py-3 num text-xl text-ink flex justify-center active:bg-wash"
+              >
+                {k === 'del' ? <Icon name="del" size={22} /> : k}
+              </button>
+            ))}
+          </div>
+        )}
+        <button type="submit" className="btn" disabled={!canSave}>
+          {editing ? '儲存修改' : '儲存'}
+        </button>
+        {mode === 'panel' && <span className="text-xs text-muted">{saved ? '已儲存。' : '可直接用鍵盤輸入數字，按 Enter 儲存。'}</span>}
+      </div>
+    </form>
+  )
+}

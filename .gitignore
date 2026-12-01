@@ -1,0 +1,17 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+*.log
+logs/
+*.csv
+*.xlsx
+rich-plan-backup-*.json
+.claude/settings.local.json
+
+# Firebase / Google service account keys (never commit; this app does not need one)
+*-firebase-adminsdk-*.json
+serviceAccount*.json
+service-account*.json
+*credentials*.json

@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+/* Palette from the user's swatch: 776472 / 445552 / 9DB5B2 / DAF0EE / 294D4A */
+:root {
+  --paper: #f2f8f7;
+  --card: #fbfdfd;
+  --wash: #daf0ee;
+  --hair: #c9dbd9;
+  --line: #9db5b2;
+  --ink: #294d4a;
+  --body: #445552;
+  --muted: #6c8380;
+  --accent: #294d4a;
+  --on-accent: #f2f8f7;
+  --plum: #776472;
+  --warn: #b08433;
+  --over: #a8473f;
+  --c1: #294d4a;
+  --c2: #776472;
+  --c3: #9db5b2;
+  --c4: #445552;
+  --c5: #b3a2ae;
+  --c6: #c9dbd9;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #1b2826; --card: #21312f; --wash: #294d4a; --hair: #334745; --line: #445552;
+    --ink: #daf0ee; --body: #c3d6d3; --muted: #8fa6a3; --accent: #9db5b2; --on-accent: #1b2826;
+    --plum: #a994a4; --warn: #d6ae5e; --over: #e28479;
+    --c1: #9db5b2; --c2: #a994a4; --c3: #5e7f7b; --c4: #daf0ee; --c5: #776472; --c6: #445552;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #1b2826; --card: #21312f; --wash: #294d4a; --hair: #334745; --line: #445552;
+  --ink: #daf0ee; --body: #c3d6d3; --muted: #8fa6a3; --accent: #9db5b2; --on-accent: #1b2826;
+  --plum: #a994a4; --warn: #d6ae5e; --over: #e28479;
+  --c1: #9db5b2; --c2: #a994a4; --c3: #5e7f7b; --c4: #daf0ee; --c5: #776472; --c6: #445552;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-wash: var(--wash);
+  --color-hair: var(--hair);
+  --color-line: var(--line);
+  --color-ink: var(--ink);
+  --color-body: var(--body);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-plum: var(--plum);
+  --color-warn: var(--warn);
+  --color-over: var(--over);
+  --font-sans: "Noto Sans TC", system-ui, -apple-system, "Microsoft JhengHei", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+
+@theme {
+  --breakpoint-desk: 56rem;
+}
+
+body {
+  background: var(--paper);
+  color: var(--body);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-tap-highlight-color: transparent;
+}
+
+:focus-visible {
+  outline: 1.5px solid var(--plum);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+  .box { border: 1px solid var(--hair); background: var(--card); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .box-strong { border-color: var(--ink); }
+  .lbl { font-size: 12px; color: var(--muted); letter-spacing: .04em; }
+  .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .tag { font-size: 11px; line-height: 1.6; border: 1px solid var(--line); color: var(--muted); padding: 0 6px; border-radius: 2px; white-space: nowrap; }
+  .tag-plum { border-color: var(--plum); color: var(--plum); }
+  .tag-over { border-color: var(--over); color: var(--over); }
+  .btn { background: var(--accent); color: var(--on-accent); padding: 10px 16px; letter-spacing: .08em; text-align: center; cursor: pointer; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .btn-line { border: 1px solid var(--ink); color: var(--ink); padding: 8px 14px; text-align: center; cursor: pointer; }
+  .input { border: 1px solid var(--line); background: var(--card); padding: 7px 10px; width: 100%; color: var(--ink); border-radius: 0; }
+  .input:focus { outline: none; border-color: var(--ink); }
+  .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border: 1px solid var(--ink); }
+  .seg > button { padding: 5px 0; font-size: 13px; color: var(--ink); cursor: pointer; }
+  .seg > button + button { border-left: 1px solid var(--ink); }
+  .seg > button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); }
+  .chip { border: 1px solid var(--line); padding: 4px 10px; font-size: 13px; border-radius: 2px; color: var(--body); cursor: pointer; }
+  .chip[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+  .h-title { color: var(--ink); font-size: 18px; font-weight: 500; }
+  .sub { display: flex; gap: 20px; border-bottom: 1px solid var(--hair); }
+  .sub > button { padding: 4px 0 7px; color: var(--muted); font-size: 14px; cursor: pointer; }
+  .sub > button[aria-pressed="true"] { color: var(--ink); border-bottom: 1.5px solid var(--ink); margin-bottom: -1px; }
+  .list-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--hair); text-align: left; width: 100%; }
+}
