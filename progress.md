@@ -1,5 +1,21 @@
 # 進度紀錄
 
+## 2026-12-02 00:30（台灣時間）— Claude Code
+### 完成
+- 第 2 階段程式：Supabase 資料表＋RLS（supabase/schema.sql）、雲端讀寫與即時同步、Email 驗證碼登入、第一次登入匯入本機資料、同步失敗提示、設定頁帳號（遮蔽 Email）＋登出
+- 新增套件 @supabase/supabase-js；.env.example（.env 已被 gitignore）
+- 測試：.env 空白時本機模式正常；填入假設定時出現登入畫面；npm run build 成功
+
+### 未完成 / 卡住
+- 實際雲端登入、同步、匯入要等使用者建好 Supabase 專案才能測
+
+### 下一步
+- 使用者照 SUPABASE-SETUP.md 設定，回報後一起驗證
+- 第 3 階段：Vercel＋PWA
+
+### 需要人類決策
+- 無
+
 ## 2026-12-01 23:40（台灣時間）— Claude Code
 ### 完成
 - 首頁改成「圈存」：固定費用＋預估花費先從預算扣住，輸入實際金額後改扣實際；預估花費超過預算才多扣

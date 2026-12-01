@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { useData } from './lib/store'
+import { actions, useData, useStore } from './lib/store'
+import { FirstRun, Loading, SignIn } from './pages/Gate'
 import { Entry, type EntryInit } from './components/Entry'
 import { Icon, Sheet } from './components/ui'
 import { Home } from './pages/Home'
@@ -41,6 +42,27 @@ const SIDE: [Page, string, string][] = [
 ]
 
 export default function App() {
+  const { phase } = useStore()
+  if (phase === 'loading') return <Loading />
+  if (phase === 'signed-out') return <SignIn />
+  if (phase === 'empty') return <FirstRun />
+  return <MainApp />
+}
+
+function SyncError() {
+  const { error } = useStore()
+  if (!error) return null
+  return (
+    <div className="border border-over text-over text-sm px-3 py-2 flex justify-between gap-3 items-start" role="alert">
+      <span>{error}</span>
+      <button type="button" aria-label="關閉訊息" onClick={actions.dismissError}>
+        <Icon name="x" size={16} />
+      </button>
+    </div>
+  )
+}
+
+function MainApp() {
   const data = useData()
   const [page, setPage] = useState<Page>(readHash)
   const [entry, setEntry] = useState<EntryInit | null>(null)
@@ -108,6 +130,7 @@ export default function App() {
           className="w-full max-w-2xl mx-auto pt-4 pb-32 desk:pb-12 desk:pt-8 flex flex-col gap-5"
           style={{ paddingLeft: 'max(16px, env(safe-area-inset-left))', paddingRight: 'max(16px, env(safe-area-inset-right))' }}
         >
+          <SyncError />
           {view}
         </main>
 

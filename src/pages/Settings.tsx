@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { actions, useData } from '../lib/store'
+import { actions, auth, useData, useStore } from '../lib/store'
+import { maskEmail } from '../utils/masking'
 import { catsOf, expenseCats, groupsOf } from '../lib/budget'
 import { addMonths, monthOf, today } from '../lib/dates'
 import { fmt } from '../lib/money'
@@ -9,6 +10,7 @@ import type { Category, Data, Theme } from '../lib/types'
 
 export function Settings() {
   const data = useData()
+  const { phase, email } = useStore()
   const t = today()
   const [base, setBase] = useState<number | null>(data.settings.monthlyBudget)
   const [editing, setEditing] = useState<Category | null>(null)
@@ -113,7 +115,9 @@ export function Settings() {
 
       <section className="flex flex-col gap-2">
         <span className="lbl text-ink border-b border-line pb-1">資料備份</span>
-        <p className="text-sm text-muted">目前是本機模式：資料只存在這台電腦的這個瀏覽器。接上 Supabase 之前，建議定期下載備份。</p>
+        <p className="text-sm text-muted">
+          {phase === 'local' ? '目前是本機模式：資料只存在這台電腦的這個瀏覽器，建議定期下載備份。' : '資料存在雲端，手機和電腦會自動同步。備份檔可以留一份在自己電腦上。'}
+        </p>
         <div className="grid grid-cols-2 gap-2">
           <button type="button" className="btn-line text-sm" onClick={() => exportBackup(data, t)}>
             下載備份
@@ -162,6 +166,18 @@ export function Settings() {
           </div>
         )}
       </section>
+
+      {phase !== 'local' && (
+        <section className="flex flex-col gap-2">
+          <span className="lbl text-ink border-b border-line pb-1">帳號</span>
+          <div className="row text-sm">
+            <span className="num text-muted">{maskEmail(email)}</span>
+            <button type="button" className="text-over" onClick={() => void auth.signOut()}>
+              登出
+            </button>
+          </div>
+        </section>
+      )}
 
       {editing && <CategoryEditor cat={editing} onClose={() => setEditing(null)} />}
     </>

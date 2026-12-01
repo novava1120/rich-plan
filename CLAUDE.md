@@ -32,6 +32,13 @@ React 19 + Vite + TypeScript、Tailwind CSS v4、Recharts。之後接 Supabase�
 - 預估花費（餐食等）：圈存整筆預算；實際累積超過預算時才多扣
 - 首頁兩層清單：每月固定（依繳費日排序）／每月預計花費；欄位：項目｜繳費日｜預估｜實際累積
 
+## 雲端（第 2 階段）
+- `.env` 沒填 → 本機模式（localStorage）；填了 → 雲端模式，需登入
+- 資料表與 RLS：`supabase/schema.sql`；寫入走 `src/lib/cloud.ts`，即時同步用 Realtime，收到變更就整份重抓
+- 登入用 6 位數 Email 驗證碼（不用連結：iPhone 主畫面 App 與 Safari 登入狀態分開）；Supabase 已關閉新用戶註冊，帳號在後台手動建立
+- 首次登入空帳號：可上傳本機資料或用初始資料（`replace_all` RPC）
+- 畫面上顯示 Email 一律經 `src/utils/masking.ts`
+
 ## 結構
 ```
 src/
@@ -48,8 +55,8 @@ src/
 ## 階段
 | 階段 | 內容 | 狀態 |
 |---|---|---|
-| 1 | 畫面與功能（本機 localStorage） | 完成，待使用者測試 |
-| 2 | Supabase：資料表、RLS、Email 登入 | |
+| 1 | 畫面與功能（本機 localStorage） | 完成 |
+| 2 | Supabase：資料表、RLS、Email 驗證碼登入 | 程式完成，待使用者照 SUPABASE-SETUP.md 設定 |
 | 3 | Vercel 部署＋PWA | |
 | 4 | 依使用回饋調整 | |
 
