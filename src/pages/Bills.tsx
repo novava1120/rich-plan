@@ -41,7 +41,7 @@ export function Bills() {
           ＋ 新增
         </button>
       </header>
-      <p className="text-sm text-muted">到了扣款日會自動在明細產生一筆紀錄。金額不固定或還沒填扣款日的，會標「待確認」，扣款後點進去改成實際金額。</p>
+      <p className="text-sm text-muted">每到扣款月份，首頁會先圈存這筆金額。扣款後在首頁點這一項、輸入實際金額，才會改成實際扣除。</p>
 
       {CYCLES.map(([cycle, label]) => {
         const list = data.bills.filter((b) => b.cycle === cycle)
@@ -106,7 +106,7 @@ function BillEditor({ bill, isNew, onClose }: { bill: Bill; isNew: boolean; onCl
       </Field>
       <label className="flex items-center gap-2 text-sm">
         <input id="bill-varies" type="checkbox" checked={b.amountVaries} onChange={(e) => patch({ amountVaries: e.target.checked })} />
-        每期金額不固定（例如水電費），產生後標「待確認」
+        每期金額不固定（例如水電費），輸入時不預先帶入金額
       </label>
 
       <Field label="扣款週期">
@@ -159,7 +159,7 @@ function BillEditor({ bill, isNew, onClose }: { bill: Bill; isNew: boolean; onCl
 
       <Field label="扣款日">
         <select id="bill-day" className="input" value={b.day ?? 0} onChange={(e) => patch({ day: Number(e.target.value) || null })}>
-          <option value={0}>還不知道（先記在當月 1 日，標待確認）</option>
+          <option value={0}>還不知道</option>
           {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
             <option key={d} value={d}>
               每期 {d} 日{d > 28 ? '（小月改月底）' : ''}
@@ -170,10 +170,10 @@ function BillEditor({ bill, isNew, onClose }: { bill: Bill; isNew: boolean; onCl
 
       <label className="flex items-center gap-2 text-sm">
         <input id="bill-active" type="checkbox" checked={b.active} onChange={(e) => patch({ active: e.target.checked })} />
-        啟用（取消勾選就不會再自動產生）
+        啟用（取消勾選就不再圈存）
       </label>
 
-      {b.cycle !== 'monthly' && chargeMonths(b).length === 0 && <p className="text-sm text-plum">扣款月份還沒填，填好之前不會自動產生紀錄。</p>}
+      {b.cycle !== 'monthly' && chargeMonths(b).length === 0 && <p className="text-sm text-plum">扣款月份還沒填，填好之前不會圈存。</p>}
 
       <button
         type="button"
@@ -181,7 +181,6 @@ function BillEditor({ bill, isNew, onClose }: { bill: Bill; isNew: boolean; onCl
         disabled={!b.categoryId}
         onClick={() => {
           actions.saveBill(b)
-          actions.runBills()
           onClose()
         }}
       >
@@ -190,7 +189,7 @@ function BillEditor({ bill, isNew, onClose }: { bill: Bill; isNew: boolean; onCl
       {!isNew && (
         <ConfirmDelete
           label="刪除這項固定費用"
-          hint="刪除後不會再自動產生；已經記進明細的紀錄會保留。"
+          hint="刪除後不再圈存；已經記進明細的紀錄會保留。"
           onConfirm={() => {
             actions.deleteBill(b.id)
             onClose()

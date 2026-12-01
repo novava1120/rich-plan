@@ -1,5 +1,5 @@
-import type { Bill, Data, Txn } from './types'
-import { addMonths, daysInMonth, fromIndex, monthNum, monthOf, monthRange, pad, ymIndex } from './dates'
+import type { Bill } from './types'
+import { addMonths, daysInMonth, fromIndex, monthNum, pad, ymIndex } from './dates'
 import { EVEN, ODD } from './seed'
 
 export const ALL_MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
@@ -39,49 +39,6 @@ export function cycleText(b: Bill): string {
 }
 
 const sameList = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => v === b[i])
-
-/** Records that are due by today but not created yet. Safe to run many times. */
-export function dueRecords(data: Data, todayStr: string): Txn[] {
-  const current = monthOf(todayStr)
-  const now = new Date().toISOString()
-  const out: Txn[] = []
-  for (const b of data.bills) {
-    if (!b.active) continue
-    const months = chargeMonths(b)
-    if (months.length === 0) continue
-    for (const ym of monthRange(b.startPeriod, current)) {
-      if (!months.includes(monthNum(ym))) continue
-      const date = billDate(b, ym)
-      if (date > todayStr) continue
-      if (data.transactions.some((t) => t.billId === b.id && t.period === ym)) continue
-      out.push({
-        id: crypto.randomUUID(),
-        date,
-        amount: b.amount ?? 0,
-        kind: 'expense',
-        categoryId: b.categoryId,
-        note: '',
-        billId: b.id,
-        period: ym,
-        // Anything uncertain waits for the user to confirm the real amount
-        status: b.amountVaries || b.amount == null || b.day == null ? 'estimated' : 'confirmed',
-        createdAt: now,
-        updatedAt: now,
-      })
-    }
-  }
-  return out
-}
-
-/** Bills that will charge later this month. */
-export function upcomingThisMonth(data: Data, todayStr: string): { bill: Bill; date: string }[] {
-  const ym = monthOf(todayStr)
-  return data.bills
-    .filter((b) => b.active && chargeMonths(b).includes(monthNum(ym)))
-    .map((bill) => ({ bill, date: billDate(bill, ym) }))
-    .filter(({ bill, date }) => date > todayStr && !data.transactions.some((t) => t.billId === bill.id && t.period === ym))
-    .sort((a, b) => a.date.localeCompare(b.date))
-}
 
 export interface CycleWindow {
   start: string

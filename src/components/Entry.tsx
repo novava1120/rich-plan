@@ -10,6 +10,7 @@ export interface EntryInit {
   txn?: Txn
   kind?: Kind
   categoryId?: string
+  amount?: number
 }
 
 const KINDS: [Kind, string][] = [
@@ -23,7 +24,7 @@ export function Entry({ mode, init, onDone }: { mode: 'sheet' | 'panel'; init?: 
   const data = useData()
   const editing = init?.txn
   const [kind, setKind] = useState<Kind>(editing?.kind ?? init?.kind ?? 'expense')
-  const [amount, setAmount] = useState(editing && editing.amount > 0 ? String(editing.amount) : '')
+  const [amount, setAmount] = useState(editing && editing.amount > 0 ? String(editing.amount) : init?.amount ? String(init.amount) : '')
   const [categoryId, setCategoryId] = useState(editing?.categoryId ?? init?.categoryId ?? data.settings.quickCategoryIds[0] ?? '')
   const [date, setDate] = useState(editing?.date ?? today())
   const [note, setNote] = useState(editing?.note ?? '')

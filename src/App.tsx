@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
-import { actions, useData } from './lib/store'
+import { useData } from './lib/store'
 import { Entry, type EntryInit } from './components/Entry'
 import { Icon, Sheet } from './components/ui'
 import { Home } from './pages/Home'
@@ -57,14 +57,6 @@ export default function App() {
     const onHash = () => setPage(readHash())
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
-  }, [])
-
-  // Create due fixed-cost records on open and whenever the app comes back to the foreground
-  useEffect(() => {
-    actions.runBills()
-    const onVisible = () => document.visibilityState === 'visible' && actions.runBills()
-    document.addEventListener('visibilitychange', onVisible)
-    return () => document.removeEventListener('visibilitychange', onVisible)
   }, [])
 
   useEffect(() => {

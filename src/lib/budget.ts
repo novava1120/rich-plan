@@ -1,6 +1,6 @@
-import type { Category, Data, Group } from './types'
-import { daysInMonth, monthOf } from './dates'
-import { cycleWindow, type CycleWindow } from './bills'
+import type { Bill, Category, Data, Group } from './types'
+import { daysInMonth, monthNum, monthOf } from './dates'
+import { billDate, chargeMonths, cycleWindow, type CycleWindow } from './bills'
 
 export type Level = 'ok' | 'warn' | 'over'
 
@@ -57,14 +57,67 @@ export function budgetRow(data: Data, cat: Category, ym: string): BudgetRow {
   return { cat, budget, actual, window, level: levelOf(actual, budget) }
 }
 
+export interface PlanRow {
+  cat: Category
+  bill: Bill | null
+  date: string | null // charge date, only when the bill has a known day
+  planned: number
+  actual: number
+  entered: boolean // the user has entered at least one real record this month
+  held: number // amount still reserved (圈存) on top of the actual records
+  level: Level
+  next: string | null // for bills not charged this month: when they charge next
+}
+
+/**
+ * Month plan with reserved amounts (圈存):
+ * - Fixed bills reserve their charge amount until the user enters the real amount; then only the real amount counts.
+ * - Estimated spending (meals, outings…) reserves its budget; only spending beyond the budget reduces it further.
+ */
+export function monthPlan(data: Data, ym: string) {
+  const m = monthNum(ym)
+  const fixed: PlanRow[] = []
+  const later: PlanRow[] = []
+  const estimate: PlanRow[] = []
+
+  for (const cat of expenseCats(data)) {
+    const actual = sumKind(data, 'expense', ym, ym, cat.id)
+    const entered = data.transactions.some((t) => t.kind === 'expense' && t.categoryId === cat.id && monthOf(t.date) === ym)
+    const bill = data.bills.find((b) => b.active && b.categoryId === cat.id) ?? null
+
+    if (bill) {
+      const months = chargeMonths(bill)
+      const charges = months.includes(m)
+      const planned = charges ? bill.amount ?? 0 : 0
+      const held = entered ? 0 : planned
+      const row: PlanRow = {
+        cat, bill, actual, entered, held, planned,
+        date: charges && bill.day != null ? billDate(bill, ym) : null,
+        level: entered && actual > planned ? 'over' : 'ok',
+        next: charges ? null : months.length ? `${months.find((x) => x > m) ?? months[0]}月` : '月份待填',
+      }
+      ;(charges || entered ? fixed : later).push(row)
+    } else {
+      const planned = catMonthBudget(cat, ym)
+      estimate.push({ cat, bill: null, date: null, planned, actual, entered, held: Math.max(0, planned - actual), level: levelOf(actual, planned), next: null })
+    }
+  }
+
+  // Known charge days first in date order, unknown days after
+  fixed.sort((a, b) => (a.date ?? '9999').localeCompare(b.date ?? '9999') || a.cat.sort - b.cat.sort)
+  return { fixed, later, estimate }
+}
+
 export function monthSummary(data: Data, ym: string) {
   const base = data.settings.monthlyBudget
+  const plan = monthPlan(data, ym)
   const spent = sumKind(data, 'expense', ym, ym)
+  const held = [...plan.fixed, ...plan.estimate].reduce((s, r) => s + r.held, 0)
   const plannedExpense = expenseCats(data).reduce((s, c) => s + catMonthBudget(c, ym), 0)
   const plannedSaving = savingCats(data).reduce((s, c) => s + catMonthBudget(c, ym), 0)
   const deposited = sumKind(data, 'deposit', ym, ym)
-  const remaining = base - spent
-  return { base, spent, remaining, plannedExpense, plannedSaving, deposited, afterSaving: remaining - plannedSaving }
+  const remaining = base - spent - held
+  return { base, spent, held, remaining, plan, plannedExpense, plannedSaving, deposited, afterSaving: remaining - plannedSaving }
 }
 
 export function goalBalance(data: Data, categoryId: string): number {

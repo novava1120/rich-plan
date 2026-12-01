@@ -4,7 +4,6 @@ import { useSyncExternalStore } from 'react'
 import type { Bill, Category, Data, Goal, Settings, Txn } from './types'
 import { createSeed } from './seed'
 import { today } from './dates'
-import { dueRecords } from './bills'
 
 const KEY = 'rich-plan:v1'
 const listeners = new Set<() => void>()
@@ -12,7 +11,11 @@ const listeners = new Set<() => void>()
 function load(): Data {
   try {
     const raw = localStorage.getItem(KEY)
-    if (raw) return JSON.parse(raw) as Data
+    if (raw) {
+      const d = JSON.parse(raw) as Data
+      // Bills no longer create placeholder records; their amount is reserved (圈存) instead
+      return { ...d, transactions: d.transactions.filter((t) => !(t.billId && t.status === 'estimated')) }
+    }
   } catch {
     // Fall through to fresh seed data
   }
@@ -99,12 +102,6 @@ export const actions = {
   },
   updateSettings(patch: Partial<Settings>) {
     set({ ...state, settings: { ...state.settings, ...patch } })
-  },
-  /** Create any fixed-cost records that are due. Returns how many were added. */
-  runBills(): number {
-    const due = dueRecords(state, today())
-    if (due.length) set({ ...state, transactions: [...state.transactions, ...due] })
-    return due.length
   },
   replaceAll(d: Data) {
     set(d)
