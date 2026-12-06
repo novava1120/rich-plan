@@ -1,5 +1,20 @@
 # 進度紀錄
 
+## 2026-12-06 22:30（台灣時間）— Claude Code
+### 完成
+- 手機登入失敗（Firebase「missing initial state」）原因：網址從 LINE 點開，LINE 內建瀏覽器無法完成 Google 彈出視窗登入
+- 修正：LINE 內自動加 `?openExternalBrowser=1` 改用外部瀏覽器開啟；App 內建瀏覽器（LINE／FB／IG）在登入頁顯示紅框提示
+- 已 push（4af20b1），GitHub Actions 部署成功，線上版已含修正
+
+### 未完成 / 卡住
+- 待使用者用 Safari 重新測試手機登入、加入主畫面、同步
+
+### 下一步
+- 若 Safari 仍失敗，再評估把登入輔助頁放到同網域（較複雜）
+
+### 需要人類決策
+- 無
+
 ## 2026-12-06 21:55（台灣時間）— Claude Code
 ### 完成
 - 已 push 到 novava1120/rich-plan；GitHub Actions 部署成功
