@@ -13,6 +13,8 @@ export const firebaseConfig = {
 // Who may use this app: Firebase user IDs (UID, not personal data).
 // firestore.rules must list the same UIDs.
 // Sign in once, the app shows your UID, then add it here and in firestore.rules.
-export const ALLOWED_UIDS: string[] = []
+export const ALLOWED_UIDS: string[] = [
+  'JzD9nVpGY5TIMQdY10VzTluQXtb2', // owner
+]
 
 export const isFirebaseConfigured = () => Boolean(firebaseConfig.apiKey && firebaseConfig.projectId)
