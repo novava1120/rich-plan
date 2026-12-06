@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { actions, useData, useStore } from './lib/store'
-import { FirstRun, Loading, SignIn } from './pages/Gate'
+import { FirstRun, Loading, NotAllowed, SignIn } from './pages/Gate'
 import { Entry, type EntryInit } from './components/Entry'
 import { Icon, Sheet } from './components/ui'
 import { Home } from './pages/Home'
@@ -45,6 +45,7 @@ export default function App() {
   const { phase } = useStore()
   if (phase === 'loading') return <Loading />
   if (phase === 'signed-out') return <SignIn />
+  if (phase === 'not-allowed') return <NotAllowed />
   if (phase === 'empty') return <FirstRun />
   return <MainApp />
 }

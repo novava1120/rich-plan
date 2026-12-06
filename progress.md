@@ -1,5 +1,22 @@
 # 進度紀錄
 
+## 2026-12-06 20:00（台灣時間）— Claude Code
+### 完成
+- 使用者決定改回 Firebase（與另外兩個專案一致）：移除 Supabase 套件與檔案，改用 firebase 套件
+- Firestore 結構 users/{uid}/...、onSnapshot 即時同步、離線快取；Google 彈出視窗登入；UID 白名單（firebase-config.ts＋firestore.rules）；未授權帳號顯示 UID
+- 測試：設定碼空白時本機模式正常；填入假設定碼時出現 Google 登入畫面、無錯誤；build 成功
+
+### 未完成 / 卡住
+- 真實登入、同步、上傳本機資料要等使用者建好 Firebase 專案
+
+### 下一步
+- 使用者照 FIREBASE-SETUP.md 建專案、貼設定碼給 Claude
+- 第一次登入取得 UID → 加入名單 → 發布規則 → 測同步
+- 第 3 階段：GitHub Pages＋PWA
+
+### 需要人類決策
+- 無
+
 ## 2026-12-02 00:30（台灣時間）— Claude Code
 ### 完成
 - 第 2 階段程式：Supabase 資料表＋RLS（supabase/schema.sql）、雲端讀寫與即時同步、Email 驗證碼登入、第一次登入匯入本機資料、同步失敗提示、設定頁帳號（遮蔽 Email）＋登出

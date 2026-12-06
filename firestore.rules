@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // Rich Plan: each user reads and writes only users/{their uid}/...,
+    // and only UIDs on this list may use the app at all.
+    // Keep this list the same as ALLOWED_UIDS in src/firebase-config.ts.
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null
+                         && request.auth.uid == uid
+                         && request.auth.uid in [
+                           // 'paste-your-uid-here'
+                         ];
+    }
+  }
+}

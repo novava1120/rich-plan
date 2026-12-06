@@ -1,6 +1,7 @@
 // Screens shown before the main app: sign-in, loading, and first-time setup of an empty cloud account.
 import { useState, type ReactNode } from 'react'
-import { actions, auth, localData } from '../lib/store'
+import { actions, auth, localData, useStore } from '../lib/store'
+import { maskEmail } from '../utils/masking'
 import { createSeed } from '../lib/seed'
 import { today } from '../lib/dates'
 
@@ -24,63 +25,64 @@ export function Loading() {
 }
 
 export function SignIn() {
-  const [email, setEmail] = useState('')
-  const [code, setCode] = useState('')
-  const [sent, setSent] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-
-  async function run(fn: () => Promise<void>) {
-    setBusy(true)
-    setError('')
-    try {
-      await fn()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
   return (
     <Frame>
-      <p className="text-sm text-muted">{sent ? '驗證碼已寄到你的信箱，請在 1 小時內輸入。' : '輸入你的 Email，我們會寄一組驗證碼給你。'}</p>
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(e) => {
-          e.preventDefault()
-          if (!sent) void run(async () => { await auth.sendCode(email.trim()); setSent(true) })
-          else void run(() => auth.verify(email.trim(), code.trim()))
+      <p className="text-sm text-muted">用你的 Google 帳號登入。手機和電腦登入同一個帳號，資料就會同步。</p>
+      <button
+        type="button"
+        className="btn"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true)
+          setError('')
+          try {
+            await auth.signIn()
+          } catch (err) {
+            setError(err instanceof Error ? err.message : String(err))
+          } finally {
+            setBusy(false)
+          }
         }}
       >
-        <label className="flex flex-col gap-1">
-          <span className="lbl">Email</span>
-          <input id="login-email" className="input" type="email" autoComplete="email" required value={email} disabled={sent} onChange={(e) => setEmail(e.target.value)} />
-        </label>
-        {sent && (
-          <label className="flex flex-col gap-1">
-            <span className="lbl">驗證碼</span>
-            <input
-              id="login-code"
-              className="input num text-xl tracking-[0.3em]"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              required
-              value={code}
-              onChange={(e) => setCode(e.target.value.replace(/[^\d]/g, '').slice(0, 10))}
-            />
-          </label>
-        )}
-        {error && <p className="text-sm text-over">{error}</p>}
-        <button type="submit" className="btn" disabled={busy || (sent ? code.length < 6 : !email)}>
-          {busy ? '處理中…' : sent ? '登入' : '寄送驗證碼'}
+        {busy ? '登入中…' : '用 Google 登入'}
+      </button>
+      {error && <p className="text-sm text-over">{error}</p>}
+    </Frame>
+  )
+}
+
+/** Signed in with an account that is not on the allow list yet: show its UID so it can be added. */
+export function NotAllowed() {
+  const { uid, email } = useStore()
+  const [copied, setCopied] = useState(false)
+  return (
+    <Frame>
+      <p className="text-sm">
+        <span className="num">{maskEmail(email)}</span> 還沒有使用權限。
+      </p>
+      <p className="text-sm text-muted">如果這是你自己的帳號，把下面這串使用者 ID（UID）交給 Claude，加入允許名單後重新部署就能使用。</p>
+      <div className="box">
+        <span className="lbl">UID</span>
+        <span className="num text-ink break-all select-all">{uid}</span>
+        <button
+          type="button"
+          className="btn-line text-sm"
+          onClick={() => {
+            if (!uid) return
+            navigator.clipboard?.writeText(uid).then(
+              () => setCopied(true),
+              () => setCopied(false),
+            )
+          }}
+        >
+          {copied ? '已複製' : '複製 UID'}
         </button>
-        {sent && (
-          <button type="button" className="text-sm text-muted self-start" onClick={() => { setSent(false); setCode(''); setError('') }}>
-            換一個信箱或重新寄送
-          </button>
-        )}
-      </form>
+      </div>
+      <button type="button" className="text-sm text-over self-start" onClick={() => void auth.signOut()}>
+        登出，換一個帳號
+      </button>
     </Frame>
   )
 }

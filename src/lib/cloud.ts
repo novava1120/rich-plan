@@ -1,107 +1,100 @@
-// Supabase reads/writes. Converts between app objects (camelCase) and table rows (snake_case).
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type { Bill, Category, Data, Goal, Group, Settings, Txn } from './types'
+// Firestore reads/writes. Layout (everything under the signed-in user):
+//   users/{uid}                    { version, settings }
+//   users/{uid}/groups/{id}        category groups
+//   users/{uid}/categories/{id}
+//   users/{uid}/bills/{id}
+//   users/{uid}/transactions/{id}
+//   users/{uid}/goals/{id}
+import { collection, deleteDoc, doc, getDocs, onSnapshot, setDoc, writeBatch, type Firestore, type WriteBatch } from 'firebase/firestore'
+import type { Data, Settings } from './types'
 
-type Row = Record<string, any>
+export const LISTS = ['groups', 'categories', 'bills', 'transactions', 'goals'] as const
+export type ListKey = (typeof LISTS)[number]
+type Item = { id: string }
 
-export const TABLES = ['settings', 'category_groups', 'categories', 'bills', 'transactions', 'goals'] as const
+const withoutId = <T extends Item>({ id: _id, ...rest }: T) => rest
 
-const settingsRow = (s: Settings) => ({ monthly_budget: s.monthlyBudget, quick_category_ids: s.quickCategoryIds, theme: s.theme, updated_at: new Date().toISOString() })
-const groupRow = (g: Group) => ({ id: g.id, name: g.name, short: g.short, kind: g.kind, sort: g.sort })
-const categoryRow = (c: Category) => ({ id: c.id, group_id: c.groupId, name: c.name, budget_mode: c.budgetMode, budget_amount: c.budgetAmount, sort: c.sort, archived: c.archived })
-const billRow = (b: Bill) => ({ id: b.id, category_id: b.categoryId, amount: b.amount, cycle: b.cycle, months: b.months, day: b.day, amount_varies: b.amountVaries, active: b.active, start_period: b.startPeriod })
-const txnRow = (t: Txn) => ({ id: t.id, date: t.date, amount: t.amount, kind: t.kind, category_id: t.categoryId, note: t.note, bill_id: t.billId, period: t.period, status: t.status, created_at: t.createdAt, updated_at: t.updatedAt })
-const goalRow = (g: Goal) => ({ id: g.id, category_id: g.categoryId, target_amount: g.targetAmount, target_date: g.targetDate, initial_amount: g.initialAmount })
+/**
+ * Live view of all my data. Calls onData(null) when the account has no data yet (first sign-in).
+ * Firestore answers from the offline cache first, then from the server, then on every change.
+ */
+export function listenAll(db: Firestore, uid: string, onData: (d: Data | null) => void, onError: (err: Error) => void): () => void {
+  const lists: Partial<Record<ListKey, Item[]>> = {}
+  let settings: Settings | null = null
+  let missing = false
 
-const fromSettings = (r: Row): Data['settings'] => ({ monthlyBudget: r.monthly_budget, quickCategoryIds: r.quick_category_ids ?? [], theme: r.theme })
-const fromGroup = (r: Row): Group => ({ id: r.id, name: r.name, short: r.short, kind: r.kind, sort: r.sort })
-const fromCategory = (r: Row): Category => ({ id: r.id, groupId: r.group_id, name: r.name, budgetMode: r.budget_mode, budgetAmount: r.budget_amount, sort: r.sort, archived: r.archived })
-const fromBill = (r: Row): Bill => ({ id: r.id, categoryId: r.category_id, amount: r.amount, cycle: r.cycle, months: r.months ?? [], day: r.day, amountVaries: r.amount_varies, active: r.active, startPeriod: r.start_period })
-const fromTxn = (r: Row): Txn => ({ id: r.id, date: r.date, amount: r.amount, kind: r.kind, categoryId: r.category_id, note: r.note, billId: r.bill_id, period: r.period, status: r.status, createdAt: r.created_at, updatedAt: r.updated_at })
-const fromGoal = (r: Row): Goal => ({ id: r.id, categoryId: r.category_id, targetAmount: r.target_amount, targetDate: r.target_date, initialAmount: r.initial_amount })
-
-function must<T>(res: { data: T; error: { message: string } | null }): T {
-  if (res.error) throw new Error(res.error.message)
-  return res.data
-}
-
-/** Supabase returns at most 1,000 rows per request, so read transactions page by page. */
-async function fetchAllTxns(sb: SupabaseClient): Promise<{ data: Row[]; error: { message: string } | null }> {
-  const PAGE = 1000
-  const all: Row[] = []
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await sb.from('transactions').select('*').order('date', { ascending: false }).order('id').range(from, from + PAGE - 1)
-    if (error) return { data: [], error }
-    all.push(...(data ?? []))
-    if (!data || data.length < PAGE) return { data: all, error: null }
+  const emit = () => {
+    if (missing) return onData(null)
+    if (!settings || LISTS.some((k) => !lists[k])) return
+    onData({
+      version: 1,
+      settings,
+      groups: lists.groups as Data['groups'],
+      categories: lists.categories as Data['categories'],
+      bills: lists.bills as Data['bills'],
+      transactions: lists.transactions as Data['transactions'],
+      goals: lists.goals as Data['goals'],
+    })
   }
-}
 
-/** Everything for the signed-in user, or null for a brand-new account with no data yet. */
-export async function fetchAll(sb: SupabaseClient): Promise<Data | null> {
-  const [s, g, c, b, t, go] = await Promise.all([
-    sb.from('settings').select('*').maybeSingle(),
-    sb.from('category_groups').select('*'),
-    sb.from('categories').select('*'),
-    sb.from('bills').select('*'),
-    fetchAllTxns(sb),
-    sb.from('goals').select('*'),
-  ])
-  const settings = must(s)
-  if (!settings) return null
-  return {
-    version: 1,
-    settings: fromSettings(settings),
-    groups: (must(g) ?? []).map(fromGroup),
-    categories: (must(c) ?? []).map(fromCategory),
-    bills: (must(b) ?? []).map(fromBill),
-    transactions: (must(t) ?? []).map(fromTxn),
-    goals: (must(go) ?? []).map(fromGoal),
-  }
-}
-
-const KEYS = { onConflict: 'user_id,id' }
-
-/** Each returns a promise that rejects with a readable message on failure. */
-export function remoteOps(sb: SupabaseClient) {
-  const run = async (q: PromiseLike<{ error: { message: string } | null }>) => {
-    const { error } = await q
-    if (error) throw new Error(error.message)
-  }
-  return {
-    upsertTxn: (t: Txn) => run(sb.from('transactions').upsert(txnRow(t), KEYS)),
-    deleteTxn: (id: string) => run(sb.from('transactions').delete().eq('id', id)),
-    upsertBill: (b: Bill) => run(sb.from('bills').upsert(billRow(b), KEYS)),
-    deleteBill: (id: string) => run(sb.from('bills').delete().eq('id', id)),
-    upsertCategory: (c: Category) => run(sb.from('categories').upsert(categoryRow(c), KEYS)),
-    deleteCategory: (id: string) => run(sb.from('categories').delete().eq('id', id)),
-    upsertGoal: (g: Goal) => run(sb.from('goals').upsert(goalRow(g), KEYS)),
-    deleteGoalsOf: (categoryId: string) => run(sb.from('goals').delete().eq('category_id', categoryId)),
-    upsertSettings: (s: Settings) => run(sb.from('settings').upsert(settingsRow(s), { onConflict: 'user_id' })),
-    replaceAll: (d: Data) =>
-      run(
-        sb.rpc('replace_all', {
-          payload: {
-            settings: settingsRow(d.settings),
-            category_groups: d.groups.map(groupRow),
-            categories: d.categories.map(categoryRow),
-            bills: d.bills.map(billRow),
-            goals: d.goals.map(goalRow),
-            transactions: d.transactions.map(txnRow),
-          },
-        }),
+  const unsubs = [
+    onSnapshot(
+      doc(db, 'users', uid),
+      { includeMetadataChanges: true },
+      (snap) => {
+        if (!snap.exists()) {
+          // An empty cache on a new device does not mean the account is empty; wait for the server
+          if (snap.metadata.fromCache) return
+          missing = true
+        } else {
+          missing = false
+          settings = (snap.data() as { settings: Settings }).settings
+        }
+        emit()
+      },
+      onError,
+    ),
+    ...LISTS.map((k) =>
+      onSnapshot(
+        collection(db, 'users', uid, k),
+        (snap) => {
+          lists[k] = snap.docs.map((d) => ({ ...d.data(), id: d.id }) as Item)
+          emit()
+        },
+        onError,
       ),
+    ),
+  ]
+  return () => unsubs.forEach((u) => u())
+}
+
+/** Writes resolve once the server has them; offline they wait in the queue and upload later. */
+export function cloudOps(db: Firestore, uid: string) {
+  const userRef = doc(db, 'users', uid)
+  const ref = (k: ListKey, id: string) => doc(db, 'users', uid, k, id)
+
+  return {
+    put: (k: ListKey, item: Item) => setDoc(ref(k, item.id), withoutId(item)),
+    del: (k: ListKey, id: string) => deleteDoc(ref(k, id)),
+    putSettings: (settings: Settings) => setDoc(userRef, { version: 1, settings }, { merge: true }),
+
+    /** Replace everything (first upload, restore from backup). Written in batches of up to 450. */
+    async replaceAll(d: Data) {
+      const steps: ((b: WriteBatch) => void)[] = []
+      for (const k of LISTS) {
+        const existing = await getDocs(collection(db, 'users', uid, k))
+        existing.docs.forEach((x) => steps.push((b) => b.delete(x.ref)))
+      }
+      for (const k of LISTS) (d[k] as Item[]).forEach((item) => steps.push((b) => b.set(ref(k, item.id), withoutId(item))))
+      // The user document goes last, so other devices only see the account as ready once everything is there
+      steps.push((b) => b.set(userRef, { version: 1, settings: d.settings }))
+      for (let i = 0; i < steps.length; i += 450) {
+        const batch = writeBatch(db)
+        steps.slice(i, i + 450).forEach((s) => s(batch))
+        await batch.commit()
+      }
+    },
   }
 }
 
-export type RemoteOps = ReturnType<typeof remoteOps>
-
-/** Calls onChange whenever any of my rows change (from this or another device). */
-export function subscribeChanges(sb: SupabaseClient, onChange: () => void): () => void {
-  const channel = sb.channel('rich-plan-sync')
-  for (const table of TABLES) channel.on('postgres_changes', { event: '*', schema: 'public', table }, onChange)
-  channel.subscribe()
-  return () => {
-    sb.removeChannel(channel)
-  }
-}
+export type CloudOps = ReturnType<typeof cloudOps>

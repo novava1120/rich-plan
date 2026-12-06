@@ -7,7 +7,7 @@
 - 使用者是程式新手：每個階段完成後用白話說明，請使用者實際測試，確認後才做下一階段。
 
 ## 技術
-React 19 + Vite + TypeScript、Tailwind CSS v4、Recharts。之後接 Supabase（資料＋Email 登入）、部署到 Vercel、做成 PWA。
+React 19 + Vite + TypeScript、Tailwind CSS v4、Recharts。雲端用 Firebase（Firestore＋Google 登入），部署到 GitHub Pages、做成 PWA。（2026-12-06 使用者決定由 Supabase＋Vercel 改回 Firebase，與 nova前線基地、family-wallet 一致）
 - 開發伺服器：`npm run dev`，固定 http://localhost:5175（只限本機）
 - 每個階段完成都要跑 `npm run build`，成功才 commit
 - commit 格式：`<type>: <繁中摘要>`
@@ -23,7 +23,7 @@ React 19 + Vite + TypeScript、Tailwind CSS v4、Recharts。之後接 Supabase�
 1. 各項預算加總 39,825 > 預算基礎 39,000：照填，畫面用紅字提示，使用者自己調
 2. 雙月／季繳／年繳：扣款月份記全額；預算頁依「繳費週期」比較（`cycleWindow`）
 3. 所有固定費用設定（金額、月份、扣款日）都可在「固定費用」頁編輯；不知道的先留空
-4. 登入：Supabase Email 登入連結；建立自己的帳號後關閉新用戶註冊＋RLS
+4. 登入：Google 登入（只用彈出視窗，iPhone 跳轉會失敗）；UID 白名單（`ALLOWED_UIDS`＋`firestore.rules`）
 5. 名稱 Rich Plan，資料夾 Desktop\rich-plan
 
 ## 圈存規則（2026-12-01 使用者決定，取代「自動產生紀錄」）
@@ -33,17 +33,18 @@ React 19 + Vite + TypeScript、Tailwind CSS v4、Recharts。之後接 Supabase�
 - 首頁兩層清單：每月固定（依繳費日排序）／每月預計花費；欄位：項目｜繳費日｜預估｜實際累積
 
 ## 雲端（第 2 階段）
-- `.env` 沒填 → 本機模式（localStorage）；填了 → 雲端模式，需登入
-- 資料表與 RLS：`supabase/schema.sql`；寫入走 `src/lib/cloud.ts`，即時同步用 Realtime，收到變更就整份重抓
-- 登入用 6 位數 Email 驗證碼（不用連結：iPhone 主畫面 App 與 Safari 登入狀態分開）；Supabase 已關閉新用戶註冊，帳號在後台手動建立
-- 首次登入空帳號：可上傳本機資料或用初始資料（`replace_all` RPC）
+- `src/firebase-config.ts` 的 apiKey 空白 → 本機模式（localStorage）；填了 → 雲端模式，需登入
+- Firestore：`users/{uid}`（settings）＋子集合 groups / categories / bills / transactions / goals；`onSnapshot` 即時同步，`persistentLocalCache` 離線可看可記
+- 安全規則 `firestore.rules`：只有本人且 UID 在名單內才能讀寫；名單要和 `ALLOWED_UIDS` 一致
+- 不在名單的帳號登入後會顯示 UID，交給 Claude 加入名單
+- 首次登入空帳號：可上傳本機資料或用初始資料（`cloudOps.replaceAll`，分批寫入）
 - 畫面上顯示 Email 一律經 `src/utils/masking.ts`
 
 ## 結構
 ```
 src/
-  lib/types.ts     資料型別（對應未來 Supabase 資料表）
-  lib/store.ts     所有資料讀寫（目前 localStorage；第 2 階段換成 Supabase，只改這裡）
+  lib/types.ts     資料型別（Firestore 文件同欄位）
+  lib/store.ts     所有資料讀寫（本機 localStorage 或雲端 Firestore）
   lib/seed.ts      初始類別、預算、固定費用
   lib/bills.ts     固定費用：週期、自動產生紀錄、繳費週期計算
   lib/budget.ts    預算與花費計算
@@ -56,11 +57,11 @@ src/
 | 階段 | 內容 | 狀態 |
 |---|---|---|
 | 1 | 畫面與功能（本機 localStorage） | 完成 |
-| 2 | Supabase：資料表、RLS、Email 驗證碼登入 | 程式完成，待使用者照 SUPABASE-SETUP.md 設定 |
-| 3 | Vercel 部署＋PWA | |
+| 2 | Firebase：Firestore、安全規則、Google 登入 | 程式完成，待使用者照 FIREBASE-SETUP.md 設定 |
+| 3 | GitHub Pages 部署（GitHub Actions）＋PWA | |
 | 4 | 依使用回饋調整 | |
 
 ## 安全
-- 不把金鑰寫進程式碼；Supabase URL 與 anon key 放 `.env`（已在 .gitignore），提供 `.env.example`
+- Firebase 網頁設定碼是公開識別碼，放 `src/firebase-config.ts`；服務帳號金鑰絕不使用、不進 Git
 - git 作者用 GitHub noreply 信箱
 - 備份檔 `rich-plan-backup-*.json`、`*.csv` 不進 Git

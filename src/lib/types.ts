@@ -1,4 +1,4 @@
-// Shapes mirror the planned Supabase tables so the storage layer can be swapped later.
+// Shapes match the Firestore documents (id is the document id).
 
 export type Kind = 'expense' | 'deposit' | 'withdraw'
 export type Cycle = 'monthly' | 'bimonthly' | 'quarterly' | 'yearly'
