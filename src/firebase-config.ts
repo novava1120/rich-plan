@@ -2,12 +2,12 @@
 // Copy them from Firebase console → Project settings → Your apps → SDK setup and configuration → Config.
 // While apiKey is empty the app runs in local-only mode (data stays in this browser).
 export const firebaseConfig = {
-  apiKey: '',
-  authDomain: '',
-  projectId: '',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: '',
+  apiKey: 'AIzaSyDfpVEztWhKSZ20AfL9qGkiE5JiUGYjzPg',
+  authDomain: 'rich-plan-c1a4c.firebaseapp.com',
+  projectId: 'rich-plan-c1a4c',
+  storageBucket: 'rich-plan-c1a4c.firebasestorage.app',
+  messagingSenderId: '246689801998',
+  appId: '1:246689801998:web:533be777723bb31750195f',
 }
 
 // Who may use this app: Firebase user IDs (UID, not personal data).
