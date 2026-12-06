@@ -3,6 +3,14 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import App from './App'
 
+// LINE's in-app browser cannot finish Google sign-in;
+// ?openExternalBrowser=1 makes LINE reopen the page in Safari/Chrome.
+const params = new URLSearchParams(location.search)
+if (/\bLine\//i.test(navigator.userAgent) && !params.has('openExternalBrowser')) {
+  params.set('openExternalBrowser', '1')
+  location.replace(`${location.pathname}?${params}${location.hash}`)
+}
+
 const root = document.getElementById('root')
 if (!root) throw new Error('#root not found in index.html')
 

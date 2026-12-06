@@ -24,12 +24,20 @@ export function Loading() {
   )
 }
 
+// In-app browsers (LINE, Facebook, Instagram) cannot finish the Google sign-in popup
+const IN_APP_BROWSER = /\bLine\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent)
+
 export function SignIn() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   return (
     <Frame>
       <p className="text-sm text-muted">用你的 Google 帳號登入。手機和電腦登入同一個帳號，資料就會同步。</p>
+      {IN_APP_BROWSER && (
+        <p className="text-sm text-over border border-over p-3">
+          你正在 App 內建的瀏覽器裡（例如 LINE），Google 登入會失敗。請按右上角選單，選「用 Safari／Chrome 開啟」，或直接在 Safari 輸入網址。
+        </p>
+      )}
       <button
         type="button"
         className="btn"
