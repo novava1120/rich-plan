@@ -1,5 +1,20 @@
 # 進度紀錄
 
+## 2026-12-06 21:55（台灣時間）— Claude Code
+### 完成
+- 已 push 到 novava1120/rich-plan；GitHub Actions 部署成功
+- 使用者已設定 Pages 來源＝GitHub Actions、Firebase 授權網域加入 novava1120.github.io
+- 線上版 https://novava1120.github.io/rich-plan/ 確認：登入畫面正常、manifest 與圖示 200、service worker 註冊、無 console 錯誤
+
+### 未完成 / 卡住
+- 手機登入、加入主畫面、手機與電腦同步待使用者實測
+
+### 下一步
+- 使用者手機測試後回報
+
+### 需要人類決策
+- 無
+
 ## 2026-12-06 21:40（台灣時間）— Claude Code
 ### 完成
 - Firebase 設定碼與使用者 UID 已填入（firebase-config.ts、firestore.rules）

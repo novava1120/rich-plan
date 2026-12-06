@@ -64,7 +64,7 @@ src/
 |---|---|---|
 | 1 | 畫面與功能（本機 localStorage） | 完成 |
 | 2 | Firebase：Firestore、安全規則、Google 登入 | 程式完成，待使用者照 FIREBASE-SETUP.md 設定 |
-| 3 | GitHub Pages 部署（GitHub Actions）＋PWA | 程式完成，待建 repo、push、加授權網域 |
+| 3 | GitHub Pages 部署（GitHub Actions）＋PWA | 已上線（2026-12-06），待手機實測 |
 | 4 | 依使用回饋調整 | |
 
 ## 安全
