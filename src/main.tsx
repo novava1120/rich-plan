@@ -11,3 +11,12 @@ createRoot(root).render(
     <App />
   </StrictMode>,
 )
+
+// Offline support for the home-screen app (production build only)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
+      // Works without it; the app just needs a connection to open
+    })
+  })
+}

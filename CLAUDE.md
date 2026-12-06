@@ -40,6 +40,12 @@ React 19 + Vite + TypeScript、Tailwind CSS v4、Recharts。雲端用 Firebase�
 - 首次登入空帳號：可上傳本機資料或用初始資料（`cloudOps.replaceAll`，分批寫入）
 - 畫面上顯示 Email 一律經 `src/utils/masking.ts`
 
+## 部署與 PWA（第 3 階段）
+- 網址：https://novava1120.github.io/rich-plan/（repo `novava1120/rich-plan`，push 到 main 由 `.github/workflows/deploy.yml` 自動部署）
+- `vite.config.ts`：build／preview 時 base 為 `/rich-plan/`；dev 維持 `/`
+- PWA：`public/manifest.webmanifest`、`public/sw.js`（自寫，只快取網站檔案；資料離線由 Firestore 負責）、圖示 `public/icon-*.png`、`apple-touch-icon.png`
+- Firebase 授權網域需加 `novava1120.github.io`
+
 ## 結構
 ```
 src/
@@ -58,7 +64,7 @@ src/
 |---|---|---|
 | 1 | 畫面與功能（本機 localStorage） | 完成 |
 | 2 | Firebase：Firestore、安全規則、Google 登入 | 程式完成，待使用者照 FIREBASE-SETUP.md 設定 |
-| 3 | GitHub Pages 部署（GitHub Actions）＋PWA | |
+| 3 | GitHub Pages 部署（GitHub Actions）＋PWA | 程式完成，待建 repo、push、加授權網域 |
 | 4 | 依使用回饋調整 | |
 
 ## 安全

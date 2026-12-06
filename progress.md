@@ -1,5 +1,21 @@
 # 進度紀錄
 
+## 2026-12-06 21:40（台灣時間）— Claude Code
+### 完成
+- Firebase 設定碼與使用者 UID 已填入（firebase-config.ts、firestore.rules）
+- 第 3 階段程式：GitHub Actions 部署設定、base 路徑 /rich-plan/、PWA（manifest、自寫 service worker、主畫面圖示）
+- 測試：正式版在 /rich-plan/ 路徑可開啟、manifest 與 3 個圖示正常、service worker 註冊成功並建立快取；build 成功
+
+### 未完成 / 卡住
+- 等使用者在 GitHub 建 repo rich-plan、同意 push
+- Firebase 授權網域待加 novava1120.github.io
+
+### 下一步
+- push → Actions 部署 → 手機開網址登入、加入主畫面
+
+### 需要人類決策
+- 同意 push
+
 ## 2026-12-06 20:00（台灣時間）— Claude Code
 ### 完成
 - 使用者決定改回 Firebase（與另外兩個專案一致）：移除 Supabase 套件與檔案，改用 firebase 套件
