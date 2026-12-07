@@ -223,7 +223,7 @@ export const actions = {
     dropPhotos(next, before?.photoIds)
   },
   /** Bought: write the expense into the need's category and mark it done. */
-  completeNeed(n: Need, buy: { date: string; amount: number; store: string; note: string }) {
+  completeNeed(n: Need, buy: { date: string; amount: number; payment: string; store: string; note: string }) {
     const now = stamp()
     const txn: Txn = {
       id: crypto.randomUUID(),
@@ -233,6 +233,7 @@ export const actions = {
       categoryId: n.categoryId,
       name: n.name,
       store: buy.store,
+      payment: buy.payment,
       note: [n.qty > 1 || n.unit !== '個' ? `${n.qty} ${n.unit}` : '', buy.note].filter(Boolean).join('・'),
       photoIds: n.photoIds,
       needId: n.id,

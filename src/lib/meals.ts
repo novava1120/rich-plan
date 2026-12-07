@@ -12,16 +12,6 @@ export const MEALS: [Meal, string][] = [
 
 export const mealLabel = (m: Meal | null | undefined) => MEALS.find(([v]) => v === m)?.[1] ?? '未分餐'
 
-/** Best guess from the time of day ("HH:MM", Taiwan time); can be changed in the form. */
-export function mealByTime(hhmm: string): Meal {
-  const t = hhmm.slice(0, 5)
-  if (t < '10:30') return 'breakfast'
-  if (t < '14:30') return 'lunch'
-  if (t < '17:00') return 'snack'
-  if (t < '21:00') return 'dinner'
-  return 'snack' // late-night snack
-}
-
 export const isMealTxn = (t: Txn) => t.kind === 'expense' && t.categoryId === MEAL_CAT
 
 export interface MealSum {

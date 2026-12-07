@@ -281,7 +281,7 @@ function MealView({ data, pt, start, end, current }: { data: Data; pt: PT; start
         </ResponsiveContainer>
       </div>
       <p className="text-xs text-muted">
-        記「每日餐食」時選早餐／午餐／晚餐／點心（會依時間先幫你選好）。預算仍是整個「每日餐食」一起算。
+        記「每日餐食」時選早餐／午餐／晚餐／點心。預算仍是整個「每日餐食」一起算。
         {hasNone || seriesHasNone ? '「未分餐」是加入餐別之前記的，點明細那筆就能補選。' : ''}
       </p>
     </section>

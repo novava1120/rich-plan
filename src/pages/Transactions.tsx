@@ -24,7 +24,7 @@ export function Transactions() {
     return data.transactions
       .filter((t) => monthOf(t.date) === ym)
       .filter((t) => groupId === 'all' || groupOfCat(data, t.categoryId)?.id === groupId)
-      .filter((t) => !query || [t.note, t.name ?? '', t.store ?? '', catName(data, t.categoryId)].some((x) => x.toLowerCase().includes(query)))
+      .filter((t) => !query || [t.note, t.name ?? '', t.store ?? '', t.payment ?? '', catName(data, t.categoryId)].some((x) => x.toLowerCase().includes(query)))
       .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
   }, [data, ym, q, groupId])
 
@@ -45,7 +45,7 @@ export function Transactions() {
 
       <label className="flex items-center gap-2 border border-line bg-card px-3 py-2 text-muted">
         <Icon name="search" size={16} />
-        <input id="search" className="bg-transparent outline-none w-full text-ink" placeholder="搜尋名稱、備註、通路或類別" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input id="search" className="bg-transparent outline-none w-full text-ink" placeholder="搜尋名稱、備註、通路、付款方式或類別" value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
 
       <div className="flex flex-wrap gap-1.5">
@@ -79,6 +79,7 @@ export function Transactions() {
                     <span className="text-ink">{catName(data, t.categoryId)}</span>
                   )}
                   {isMealTxn(t) && t.meal && <span className="tag">{mealLabel(t.meal)}</span>}
+                  {t.payment && <span className="tag">{t.payment}</span>}
                   {t.store && <span className="text-muted text-sm">@{t.store}</span>}
                   {t.note && <span className="text-muted text-sm truncate">{t.note}</span>}
                   {(t.promoNote || t.promoQty) && <span className="tag tag-plum">{t.promoNote || '活動價'}</span>}

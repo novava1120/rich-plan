@@ -41,8 +41,12 @@ React 19 + Vite + TypeScript、Tailwind CSS v4、Recharts。雲端用 Firebase�
 - 照片：瀏覽器壓縮成長邊 1000px JPEG，存 `users/{uid}/photos/{id}`（不在 Data 裡，一張一張讀）；備份檔不含照片
 
 ## 餐別（2026-12-07 使用者決定）
-- 「每日餐食」（`c-meal`）記帳時選 早餐／午餐／晚餐／點心（`txn.meal`），依現在時間預選；預算仍是整個每日餐食一起算
+- 「每日餐食」（`c-meal`）記帳時必選 早餐／午餐／晚餐／點心（`txn.meal`）；**不要依時間預選**（使用者常晚上一起記）；預算仍是整個每日餐食一起算
 - 圖表 →「餐食」分頁：各餐次數、金額、平均、占比，與每期堆疊長條；舊紀錄算「未分餐」（`src/lib/meals.ts`）
+
+## 付款方式（2026-12-07 使用者決定）
+- 記一筆在日期下方選（支出才有，選填、不預選）：LINE Pay-中／LINE Pay-R／R卡／中卡／mo卡／玉山錢包／轉帳（再選 中／R／mo／玉）／現金／其他（可自填）
+- 存成文字 `txn.payment`，例如 `R卡`、`轉帳-中`（`src/lib/payment.ts`、`components/Payment.tsx`）；需求「完成」也可選
 
 ## 雲端（第 2 階段）
 - `src/firebase-config.ts` 的 apiKey 空白 → 本機模式（localStorage）；填了 → 雲端模式，需登入

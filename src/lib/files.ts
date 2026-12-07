@@ -30,12 +30,13 @@ export function exportCsv(data: Data, from: string, to: string) {
       t.name ?? '',
       isMealTxn(t) ? mealLabel(t.meal) : '',
       t.amount,
+      t.payment ?? '',
       t.store ?? '',
       t.promoNote || t.promoQty ? [t.promoNote, t.promoQty ? `共 ${t.promoQty} 件` : ''].filter(Boolean).join(' ') : '',
       t.note,
       t.status === 'estimated' ? '待確認' : '',
     ])
-  const lines = [['日期', '類型', '分組', '類別', '名稱', '餐別', '金額', '購買通路', '活動價', '備註', '狀態'], ...rows].map((r) => r.map(cell).join(','))
+  const lines = [['日期', '類型', '分組', '類別', '名稱', '餐別', '金額', '付款方式', '購買通路', '活動價', '備註', '狀態'], ...rows].map((r) => r.map(cell).join(','))
   // BOM so Excel opens the Chinese text correctly
   download(`rich-plan-${from}_${to}.csv`, '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8')
 }

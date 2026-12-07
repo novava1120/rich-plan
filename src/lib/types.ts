@@ -62,6 +62,7 @@ export interface Txn {
   photoIds?: string[]
   needId?: string | null // set when created by completing a 需求
   meal?: Meal | null // 每日餐食 only: 早餐 / 午餐 / 晚餐 / 點心
+  payment?: string // 付款方式 text, e.g. "R卡", "轉帳-中"; empty = not set
   createdAt: string
   updatedAt: string
 }

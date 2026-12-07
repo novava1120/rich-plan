@@ -8,6 +8,7 @@ import { storeOptions, UNITS } from '../lib/shop'
 import type { BoxItem, Data, Need } from '../lib/types'
 import { ConfirmDelete, Field, NumInput, Sheet } from '../components/ui'
 import { PhotoField, Thumbs, usePhotoPicker } from '../components/Photos'
+import { PaymentPicker } from '../components/Payment'
 
 type Tab = 'open' | 'done' | 'box'
 type Open =
@@ -366,6 +367,7 @@ function CompleteSheet({ need, onClose, onSaved }: { need: Need; onClose: () => 
   const data = useData()
   const [date, setDate] = useState(today())
   const [amount, setAmount] = useState<number | null>(need.est)
+  const [payment, setPayment] = useState('')
   const [store, setStore] = useState('')
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
@@ -382,6 +384,7 @@ function CompleteSheet({ need, onClose, onSaved }: { need: Need; onClose: () => 
         </Field>
       </div>
       {need.est ? <p className="text-sm text-muted -mt-2">預估 NT$ {fmt(need.est)}，請改成實際付的金額。</p> : null}
+      <PaymentPicker value={payment} onChange={setPayment} />
       <Field label="購買通路（選填）">
         <input id="done-store" className="input" list="done-stores" placeholder="例如：全聯、蝦皮" maxLength={30} value={store} onChange={(e) => setStore(e.target.value)} />
       </Field>
@@ -403,7 +406,7 @@ function CompleteSheet({ need, onClose, onSaved }: { need: Need; onClose: () => 
         onClick={() => {
           if (!date) return setError('請選購買日期')
           if (!amount || amount <= 0) return setError('請輸入實際金額')
-          actions.completeNeed(need, { date, amount, store: store.trim(), note: note.trim() })
+          actions.completeNeed(need, { date, amount, payment, store: store.trim(), note: note.trim() })
           onSaved()
           onClose()
         }}
