@@ -2,6 +2,7 @@
 
 export type Kind = 'expense' | 'deposit' | 'withdraw'
 export type Cycle = 'monthly' | 'bimonthly' | 'quarterly' | 'yearly'
+export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack'
 export type Theme = 'system' | 'light' | 'dark'
 
 export interface Settings {
@@ -60,6 +61,7 @@ export interface Txn {
   promoQty?: number | null // pieces received with the deal
   photoIds?: string[]
   needId?: string | null // set when created by completing a 需求
+  meal?: Meal | null // 每日餐食 only: 早餐 / 午餐 / 晚餐 / 點心
   createdAt: string
   updatedAt: string
 }

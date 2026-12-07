@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Bar as RBar, BarChart, CartesianGrid, Cell, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Bar as RBar, BarChart, Legend, CartesianGrid, Cell, Pie, PieChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { useData } from '../lib/store'
 import { catMonthBudget, catsOf, groupsOf, levelOf, sumKind } from '../lib/budget'
 import { addMonths, monthOf, monthRange, monthNum, pad, today } from '../lib/dates'
 import { fmt, ntd, pct } from '../lib/money'
 import { Icon, Seg, levelText } from '../components/ui'
 import type { Data } from '../lib/types'
+import { MEAL_CAT, mealTotals } from '../lib/meals'
 
 type PT = 'month' | 'quarter' | 'half' | 'year'
 const SIZE: Record<PT, number> = { month: 1, quarter: 3, half: 6, year: 12 }
@@ -34,7 +35,7 @@ export function Charts() {
   const current = monthOf(today())
   const [pt, setPt] = useState<PT>('month')
   const [anchor, setAnchor] = useState(current)
-  const [view, setView] = useState<'share' | 'compare'>('share')
+  const [view, setView] = useState<'share' | 'compare' | 'meal'>('share')
   const [pieBy, setPieBy] = useState<'group' | 'cat'>('group')
 
   const p = periodOf(pt, anchor)
@@ -90,9 +91,14 @@ export function Charts() {
         <button type="button" aria-pressed={view === 'compare'} onClick={() => setView('compare')}>
           預算 vs 實際
         </button>
+        <button type="button" aria-pressed={view === 'meal'} onClick={() => setView('meal')}>
+          餐食
+        </button>
       </div>
 
-      {view === 'share' ? (
+      {view === 'meal' ? (
+        <MealView data={data} pt={pt} start={p.start} end={p.end} current={current} />
+      ) : view === 'share' ? (
         <section className="flex flex-col gap-3">
           <div className="row">
             <span className="text-sm">
@@ -198,5 +204,86 @@ export function Charts() {
         </section>
       )}
     </>
+  )
+}
+
+const MEAL_COLORS: Record<string, string> = { breakfast: 'var(--c3)', lunch: 'var(--c1)', dinner: 'var(--c2)', snack: 'var(--c5)', none: 'var(--c6)' }
+
+/** 每日餐食 split by meal: bars per period (stacked) and this period's table. */
+function MealView({ data, pt, start, end, current }: { data: Data; pt: PT; start: string; end: string; current: string }) {
+  const size = SIZE[pt]
+  const rows = mealTotals(data, start, end)
+  const total = rows.reduce((s, r) => s + r.total, 0)
+  const budget = budgetFor(data, [MEAL_CAT], start, end)
+  const hasNone = rows.some((r) => r.key === 'none' && r.total > 0)
+  const shown = rows.filter((r) => r.key !== 'none' || hasNone)
+
+  const series = Array.from({ length: COUNT[pt] }, (_, i) => {
+    const q = periodOf(pt, addMonths(start, -(COUNT[pt] - 1 - i) * size))
+    const sums = mealTotals(data, q.start, q.end)
+    return { name: q.short, live: q.start <= current && current <= q.end, ...Object.fromEntries(sums.map((r) => [r.key, r.total])) }
+  })
+  const seriesHasNone = series.some((x) => (x as Record<string, unknown>).none)
+
+  if (!data.categories.some((c) => c.id === MEAL_CAT))
+    return <p className="text-sm text-muted py-8 text-center">找不到「每日餐食」類別。</p>
+
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="row text-sm">
+        <span>
+          餐食合計 <span className="num text-ink">{ntd(total)}</span>
+        </span>
+        <span className={`num ${levelText(levelOf(total, budget)) || 'text-muted'}`}>預算 {fmt(budget)}</span>
+      </div>
+
+      {total === 0 ? (
+        <p className="text-sm text-muted py-6 text-center">這段期間還沒有餐食紀錄。</p>
+      ) : (
+        <div className="flex flex-col">
+          <div className="grid grid-cols-[minmax(0,1fr)_2.6rem_4.6rem_4.2rem_3rem] gap-x-2 text-xs text-muted pb-1 border-b border-line">
+            <span>餐別</span>
+            <span className="text-right">次數</span>
+            <span className="text-right">金額</span>
+            <span className="text-right">平均／次</span>
+            <span className="text-right">占比</span>
+          </div>
+          {shown.map((r) => (
+            <div key={r.key} className="grid grid-cols-[minmax(0,1fr)_2.6rem_4.6rem_4.2rem_3rem] gap-x-2 items-center py-1.5 border-b border-hair text-sm">
+              <span className="flex items-center gap-2">
+                <i className="inline-block w-3 h-2 shrink-0" style={{ background: MEAL_COLORS[r.key] }} />
+                {r.label}
+              </span>
+              <span className="num text-right text-muted">{r.count}</span>
+              <span className="num text-right text-ink">{fmt(r.total)}</span>
+              <span className="num text-right text-muted">{r.count ? fmt(r.total / r.count) : '—'}</span>
+              <span className="num text-right text-muted">{pct(r.total, total)}</span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <span className="lbl pt-2">每期各餐金額</span>
+      <div className="h-56">
+        <ResponsiveContainer>
+          <BarChart data={series} margin={{ top: 8, right: 4, left: 0, bottom: 0 }}>
+            <CartesianGrid vertical={false} stroke="var(--hair)" />
+            <XAxis dataKey="name" tick={axisTick} axisLine={{ stroke: 'var(--line)' }} tickLine={false} />
+            <YAxis tick={axisTick} axisLine={false} tickLine={false} width={44} tickFormatter={(v) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} />
+            <Tooltip formatter={(v) => ntd(Number(v))} contentStyle={tooltipStyle} cursor={{ fill: 'var(--wash)', opacity: 0.5 }} />
+            <Legend itemSorter={null} iconType="square" iconSize={9} wrapperStyle={{ fontSize: 12, color: 'var(--muted)' }} />
+            {rows
+              .filter((r) => r.key !== 'none' || seriesHasNone)
+              .map((r) => (
+                <RBar key={r.key} dataKey={r.key} name={r.label} stackId="meal" fill={MEAL_COLORS[r.key]} stroke={r.key === 'none' ? 'var(--line)' : undefined} strokeDasharray={r.key === 'none' ? '3 2' : undefined} maxBarSize={36} isAnimationActive={false} />
+              ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <p className="text-xs text-muted">
+        記「每日餐食」時選早餐／午餐／晚餐／點心（會依時間先幫你選好）。預算仍是整個「每日餐食」一起算。
+        {hasNone || seriesHasNone ? '「未分餐」是加入餐別之前記的，點明細那筆就能補選。' : ''}
+      </p>
+    </section>
   )
 }

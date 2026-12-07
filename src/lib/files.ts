@@ -1,5 +1,6 @@
 import type { Data } from './types'
 import { catName, groupOfCat } from './budget'
+import { isMealTxn, mealLabel } from './meals'
 
 const KIND_TEXT = { expense: '支出', deposit: '存入存款', withdraw: '動用存款' } as const
 
@@ -27,13 +28,14 @@ export function exportCsv(data: Data, from: string, to: string) {
       groupOfCat(data, t.categoryId)?.name ?? '',
       catName(data, t.categoryId),
       t.name ?? '',
+      isMealTxn(t) ? mealLabel(t.meal) : '',
       t.amount,
       t.store ?? '',
       t.promoNote || t.promoQty ? [t.promoNote, t.promoQty ? `共 ${t.promoQty} 件` : ''].filter(Boolean).join(' ') : '',
       t.note,
       t.status === 'estimated' ? '待確認' : '',
     ])
-  const lines = [['日期', '類型', '分組', '類別', '名稱', '金額', '購買通路', '活動價', '備註', '狀態'], ...rows].map((r) => r.map(cell).join(','))
+  const lines = [['日期', '類型', '分組', '類別', '名稱', '餐別', '金額', '購買通路', '活動價', '備註', '狀態'], ...rows].map((r) => r.map(cell).join(','))
   // BOM so Excel opens the Chinese text correctly
   download(`rich-plan-${from}_${to}.csv`, '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8')
 }

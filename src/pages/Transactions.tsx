@@ -6,6 +6,7 @@ import { fmtShort, monthOf, today } from '../lib/dates'
 import { fmt } from '../lib/money'
 import { Icon, MonthNav } from '../components/ui'
 import type { Txn } from '../lib/types'
+import { isMealTxn, mealLabel } from '../lib/meals'
 
 const KIND_TAG = { deposit: '存入', withdraw: '動用' } as const
 
@@ -77,6 +78,7 @@ export function Transactions() {
                   ) : (
                     <span className="text-ink">{catName(data, t.categoryId)}</span>
                   )}
+                  {isMealTxn(t) && t.meal && <span className="tag">{mealLabel(t.meal)}</span>}
                   {t.store && <span className="text-muted text-sm">@{t.store}</span>}
                   {t.note && <span className="text-muted text-sm truncate">{t.note}</span>}
                   {(t.promoNote || t.promoQty) && <span className="tag tag-plum">{t.promoNote || '活動價'}</span>}

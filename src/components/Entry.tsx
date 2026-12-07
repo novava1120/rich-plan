@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { Kind, Txn } from '../lib/types'
+import type { Kind, Meal, Txn } from '../lib/types'
+import { MEAL_CAT, MEALS, mealByTime } from '../lib/meals'
 import { actions, useData } from '../lib/store'
 import { catsOf, groupsOf, savingCats } from '../lib/budget'
-import { fmtShort, today } from '../lib/dates'
+import { fmtShort, nowTime, today } from '../lib/dates'
 import { fmt } from '../lib/money'
 import { ConfirmDelete, Icon, Seg } from './ui'
 import { PhotoField, usePhotoPicker } from './Photos'
@@ -31,6 +32,8 @@ export function Entry({ mode, init, onDone }: { mode: 'sheet' | 'panel'; init?: 
   const [date, setDate] = useState(editing?.date ?? today())
   const [note, setNote] = useState(editing?.note ?? '')
   const [name, setName] = useState(editing?.name ?? '')
+  // Older meal records have no meal yet: leave it unpicked so they are not guessed
+  const [meal, setMeal] = useState<Meal | null>(editing ? (editing.meal ?? null) : mealByTime(nowTime()))
   const [store, setStore] = useState(editing?.store ?? '')
   const [promo, setPromo] = useState(!!(editing?.promoNote || editing?.promoQty))
   const [promoNote, setPromoNote] = useState(editing?.promoNote ?? '')
@@ -60,6 +63,7 @@ export function Entry({ mode, init, onDone }: { mode: 'sheet' | 'panel'; init?: 
   const canSave = value > 0 && !!categoryId && !!date && !busy && !photos.busy
   const stores = useMemo(() => storeOptions(data), [data])
   const qty = Math.floor(Number(promoQty)) || 0
+  const isMeal = !isSaving && categoryId === MEAL_CAT
 
   function press(k: string) {
     setSaved(false)
@@ -83,6 +87,7 @@ export function Entry({ mode, init, onDone }: { mode: 'sheet' | 'panel'; init?: 
       promoNote: !isSaving && promo ? promoNote.trim() : '',
       promoQty: !isSaving && promo && qty >= 1 ? qty : null,
       photoIds,
+      meal: isMeal ? meal : null,
     }
     if (editing) {
       actions.updateTxn({ ...editing, ...details, kind, amount: value, categoryId, date, note: note.trim(), status: 'confirmed' })
@@ -99,6 +104,7 @@ export function Entry({ mode, init, onDone }: { mode: 'sheet' | 'panel'; init?: 
       setPromoNote('')
       setPromoQty('')
       setQtyTyped(false)
+      setMeal(mealByTime(nowTime()))
       photos.reset()
       setMore(false)
       setSaved(true)
@@ -187,6 +193,19 @@ export function Entry({ mode, init, onDone }: { mode: 'sheet' | 'panel'; init?: 
           </div>
         )}
       </div>
+
+      {isMeal && (
+        <div className="flex flex-col gap-1">
+          <span className="lbl">哪一餐</span>
+          <div className="seg" role="group" aria-label="哪一餐">
+            {MEALS.map(([v, label]) => (
+              <button key={v} type="button" aria-pressed={meal === v} onClick={() => setMeal(v)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="flex flex-col">
         <label className="flex justify-between items-center border-b border-hair py-2 gap-3">
