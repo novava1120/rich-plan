@@ -5,6 +5,8 @@ import { catsOf, groupsOf, savingCats } from '../lib/budget'
 import { fmtShort, today } from '../lib/dates'
 import { fmt } from '../lib/money'
 import { ConfirmDelete, Icon, Seg } from './ui'
+import { PhotoField, usePhotoPicker } from './Photos'
+import { dealPieces, storeOptions, unitMoney } from '../lib/shop'
 
 export interface EntryInit {
   txn?: Txn
@@ -28,8 +30,19 @@ export function Entry({ mode, init, onDone }: { mode: 'sheet' | 'panel'; init?: 
   const [categoryId, setCategoryId] = useState(editing?.categoryId ?? init?.categoryId ?? data.settings.quickCategoryIds[0] ?? '')
   const [date, setDate] = useState(editing?.date ?? today())
   const [note, setNote] = useState(editing?.note ?? '')
+  const [name, setName] = useState(editing?.name ?? '')
+  const [store, setStore] = useState(editing?.store ?? '')
+  const [promo, setPromo] = useState(!!(editing?.promoNote || editing?.promoQty))
+  const [promoNote, setPromoNote] = useState(editing?.promoNote ?? '')
+  const [promoQty, setPromoQty] = useState(editing?.promoQty ? String(editing.promoQty) : '')
+  const [qtyTyped, setQtyTyped] = useState(!!editing?.promoQty)
+  const photos = usePhotoPicker(editing?.photoIds ?? [])
+  // 購買通路 / 活動價 / 照片 stay folded until needed
+  const [more, setMore] = useState(!!(editing?.store || editing?.promoNote || editing?.promoQty || editing?.photoIds?.length))
   const [showAll, setShowAll] = useState(false)
   const [saved, setSaved] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [photoError, setPhotoError] = useState('')
 
   const isSaving = kind !== 'expense'
   const allowed = useMemo(
@@ -44,7 +57,9 @@ export function Entry({ mode, init, onDone }: { mode: 'sheet' | 'panel'; init?: 
   }, [allowed, categoryId, isSaving, quick])
 
   const value = Number(amount || 0)
-  const canSave = value > 0 && !!categoryId && !!date
+  const canSave = value > 0 && !!categoryId && !!date && !busy && !photos.busy
+  const stores = useMemo(() => storeOptions(data), [data])
+  const qty = Math.floor(Number(promoQty)) || 0
 
   function press(k: string) {
     setSaved(false)
@@ -52,19 +67,47 @@ export function Entry({ mode, init, onDone }: { mode: 'sheet' | 'panel'; init?: 
     setAmount((a) => (a + k).replace(/^0+/, '').slice(0, 9))
   }
 
-  function save() {
+  async function save() {
     if (!canSave) return
-    if (editing) {
-      actions.updateTxn({ ...editing, kind, amount: value, categoryId, date, note: note.trim(), status: 'confirmed' })
-    } else {
-      actions.addTxn({ kind, amount: value, categoryId, date, note: note.trim(), billId: null, period: null, status: 'confirmed' })
+    setBusy(true)
+    let photoIds: string[] = []
+    try {
+      photoIds = isSaving ? [] : await photos.commit()
+    } catch (err) {
+      setBusy(false)
+      return alertPhoto(err)
     }
+    const details = {
+      name: name.trim(),
+      store: isSaving ? '' : store.trim(),
+      promoNote: !isSaving && promo ? promoNote.trim() : '',
+      promoQty: !isSaving && promo && qty >= 1 ? qty : null,
+      photoIds,
+    }
+    if (editing) {
+      actions.updateTxn({ ...editing, ...details, kind, amount: value, categoryId, date, note: note.trim(), status: 'confirmed' })
+    } else {
+      actions.addTxn({ ...details, kind, amount: value, categoryId, date, note: note.trim(), billId: null, period: null, status: 'confirmed' })
+    }
+    setBusy(false)
     if (mode === 'panel' && !editing) {
       setAmount('')
       setNote('')
+      setName('')
+      setStore('')
+      setPromo(false)
+      setPromoNote('')
+      setPromoQty('')
+      setQtyTyped(false)
+      photos.reset()
+      setMore(false)
       setSaved(true)
     }
     onDone?.()
+  }
+
+  function alertPhoto(err: unknown) {
+    setPhotoError(err instanceof Error ? err.message : String(err))
   }
 
   const chipList = showAll && !isSaving ? null : quick
@@ -98,6 +141,7 @@ export function Entry({ mode, init, onDone }: { mode: 'sheet' | 'panel'; init?: 
       </label>
 
       <div className="flex flex-col gap-2">
+        <span className="lbl">{isSaving ? '存款項目' : '從哪個分類支付'}</span>
         {chipList ? (
           <div className="flex flex-wrap gap-1.5">
             {chipList.map((c) => (
@@ -145,6 +189,10 @@ export function Entry({ mode, init, onDone }: { mode: 'sheet' | 'panel'; init?: 
       </div>
 
       <div className="flex flex-col">
+        <label className="flex justify-between items-center border-b border-hair py-2 gap-3">
+          <span className="text-muted text-sm shrink-0">名稱</span>
+          <input id={`name-${mode}`} className="bg-transparent text-right text-ink outline-none w-full" placeholder="選填，例如：午餐、洗髮精" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+        </label>
         <label className="relative flex justify-between items-center border-b border-hair py-2 gap-3">
           <span className="text-muted text-sm">日期</span>
           <span className="num text-ink text-sm">{fmtShort(date)}</span>
@@ -164,6 +212,85 @@ export function Entry({ mode, init, onDone }: { mode: 'sheet' | 'panel'; init?: 
           <input id={`note-${mode}`} className="bg-transparent text-right text-ink outline-none w-full" placeholder="選填" value={note} onChange={(e) => setNote(e.target.value)} maxLength={60} />
         </label>
       </div>
+
+      {!isSaving && !more && (
+        <button type="button" className="text-sm text-muted self-start" onClick={() => setMore(true)}>
+          ＋ 購買通路、活動價、照片
+        </button>
+      )}
+      {!isSaving && more && (
+        <div className="flex flex-col gap-3 border border-hair p-3">
+          <label className="flex flex-col gap-1">
+            <span className="lbl">購買通路（選填）</span>
+            <input id={`store-${mode}`} className="input" list={`stores-${mode}`} placeholder="例如：全聯、蝦皮" value={store} onChange={(e) => setStore(e.target.value)} maxLength={30} />
+            <datalist id={`stores-${mode}`}>
+              {stores.map((x) => (
+                <option key={x} value={x} />
+              ))}
+            </datalist>
+          </label>
+          <div className="flex flex-wrap gap-1.5 -mt-1.5">
+            {stores.slice(0, 8).map((x) => (
+              <button type="button" key={x} className="chip" aria-pressed={store === x} onClick={() => setStore(store === x ? '' : x)}>
+                {x}
+              </button>
+            ))}
+          </div>
+
+          <label className="flex items-center gap-2 text-sm text-ink">
+            <input type="checkbox" checked={promo} onChange={(e) => setPromo(e.target.checked)} />
+            這筆是活動價（例如買二送一）
+          </label>
+          {promo && (
+            <div className="flex flex-col gap-2">
+              <div className="grid grid-cols-2 gap-2">
+                <label className="flex flex-col gap-1">
+                  <span className="lbl">活動備註</span>
+                  <input
+                    id={`promo-${mode}`}
+                    className="input"
+                    placeholder="例如：買二送一"
+                    maxLength={30}
+                    value={promoNote}
+                    onChange={(e) => {
+                      setPromoNote(e.target.value)
+                      const n = dealPieces(e.target.value)
+                      if (n && !qtyTyped) setPromoQty(String(n))
+                    }}
+                  />
+                </label>
+                <label className="flex flex-col gap-1">
+                  <span className="lbl">共拿到幾件</span>
+                  <input
+                    id={`qty-${mode}`}
+                    className="input num"
+                    inputMode="numeric"
+                    placeholder="例如 3"
+                    value={promoQty}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/[^\d]/g, '').slice(0, 4)
+                      setPromoQty(v)
+                      setQtyTyped(v !== '')
+                    }}
+                  />
+                </label>
+              </div>
+              <span className="text-sm text-muted">
+                {value > 0 && qty >= 1 ? (
+                  <>
+                    推估單件約 <b className="num text-ink">{unitMoney(value / qty)}</b>（NT$ {fmt(value)} ÷ {qty} 件）
+                  </>
+                ) : (
+                  '填入金額和件數，就會推估單件金額'
+                )}
+              </span>
+            </div>
+          )}
+
+          <PhotoField picker={photos} />
+          {photoError && <span className="text-sm text-over">{photoError}</span>}
+        </div>
+      )}
 
       {editing && (
         <ConfirmDelete

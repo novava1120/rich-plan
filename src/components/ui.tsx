@@ -5,6 +5,7 @@ import { addMonths, fmtMonth } from '../lib/dates'
 const PATHS: Record<string, ReactNode> = {
   home: <><path d="M4 10.5 12 4l8 6.5V20H4z" /><path d="M10 20v-5h4v5" /></>,
   list: <><path d="M8 6h12M8 12h12M8 18h12" /><path d="M4 6h.01M4 12h.01M4 18h.01" /></>,
+  cart: <><path d="M3 4h2.5l2 11h11l2-8H6.6" /><circle cx="9" cy="19" r="1.2" /><circle cx="17" cy="19" r="1.2" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   chart: <><path d="M4 20V4M4 20h16" /><path d="M8 16v-4M12 16V8M16 16v-6" /></>,
   plan: <><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="4" /></>,

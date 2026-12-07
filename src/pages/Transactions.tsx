@@ -23,7 +23,7 @@ export function Transactions() {
     return data.transactions
       .filter((t) => monthOf(t.date) === ym)
       .filter((t) => groupId === 'all' || groupOfCat(data, t.categoryId)?.id === groupId)
-      .filter((t) => !query || t.note.toLowerCase().includes(query) || catName(data, t.categoryId).toLowerCase().includes(query))
+      .filter((t) => !query || [t.note, t.name ?? '', t.store ?? '', catName(data, t.categoryId)].some((x) => x.toLowerCase().includes(query)))
       .sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
   }, [data, ym, q, groupId])
 
@@ -44,7 +44,7 @@ export function Transactions() {
 
       <label className="flex items-center gap-2 border border-line bg-card px-3 py-2 text-muted">
         <Icon name="search" size={16} />
-        <input id="search" className="bg-transparent outline-none w-full text-ink" placeholder="搜尋備註或類別" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input id="search" className="bg-transparent outline-none w-full text-ink" placeholder="搜尋名稱、備註、通路或類別" value={q} onChange={(e) => setQ(e.target.value)} />
       </label>
 
       <div className="flex flex-wrap gap-1.5">
@@ -69,8 +69,19 @@ export function Transactions() {
             {items.map((t) => (
               <button key={t.id} type="button" className="list-row" onClick={() => openEntry({ txn: t })}>
                 <span className="min-w-0 flex items-center gap-1.5 flex-wrap">
-                  <span className="text-ink">{catName(data, t.categoryId)}</span>
+                  {t.name ? (
+                    <>
+                      <span className="text-ink">{t.name}</span>
+                      <span className="tag">{catName(data, t.categoryId)}</span>
+                    </>
+                  ) : (
+                    <span className="text-ink">{catName(data, t.categoryId)}</span>
+                  )}
+                  {t.store && <span className="text-muted text-sm">@{t.store}</span>}
                   {t.note && <span className="text-muted text-sm truncate">{t.note}</span>}
+                  {(t.promoNote || t.promoQty) && <span className="tag tag-plum">{t.promoNote || '活動價'}</span>}
+                  {!!t.photoIds?.length && <span className="tag">照片 {t.photoIds.length}</span>}
+                  {t.needId && <span className="tag">需求</span>}
                   {t.billId && <span className="tag">固定</span>}
                   {t.status === 'estimated' && <span className="tag tag-plum">待確認</span>}
                   {t.kind !== 'expense' && <span className="tag tag-plum">{KIND_TAG[t.kind]}</span>}

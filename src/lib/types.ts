@@ -53,8 +53,47 @@ export interface Txn {
   billId: string | null
   period: string | null // YYYY-MM when created from a bill
   status: 'confirmed' | 'estimated'
+  // Optional details (older records do not have them)
+  name?: string
+  store?: string // where it was bought (全聯, 蝦皮…)
+  promoNote?: string // e.g. 買二送一
+  promoQty?: number | null // pieces received with the deal
+  photoIds?: string[]
+  needId?: string | null // set when created by completing a 需求
   createdAt: string
   updatedAt: string
+}
+
+/** Something to buy (需求). Completing it writes an expense into its category. */
+export interface Need {
+  id: string
+  name: string
+  qty: number
+  unit: string
+  est: number | null // estimated price
+  categoryId: string // which category pays for it
+  url: string
+  note: string
+  photoIds: string[]
+  boxId: string | null // created from this 物資箱 item
+  done: boolean
+  txnId: string | null // expense written on completion
+  boughtDate: string | null
+  actualAmount: number | null
+  createdAt: string
+  doneAt: string | null
+}
+
+/** 需求物資箱: things bought often, saved to start a new 需求 quickly. */
+export interface BoxItem {
+  id: string
+  name: string
+  qty: number
+  unit: string
+  categoryId: string
+  url: string
+  note: string
+  lastEst: number | null
 }
 
 export interface Goal {
@@ -73,4 +112,6 @@ export interface Data {
   bills: Bill[]
   transactions: Txn[]
   goals: Goal[]
+  needs: Need[]
+  box: BoxItem[]
 }

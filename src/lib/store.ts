@@ -3,7 +3,7 @@
 // - Cloud mode: data lives in Firestore, syncs live between devices and works offline.
 import { useSyncExternalStore } from 'react'
 import type { User } from 'firebase/auth'
-import type { Bill, Category, Data, Goal, Settings, Txn } from './types'
+import type { Bill, BoxItem, Category, Data, Goal, Need, Settings, Txn } from './types'
 import { createSeed } from './seed'
 import { today } from './dates'
 import { db, isAllowed, logOut, signIn, watchAuth } from './firebase'
@@ -36,7 +36,12 @@ function readLocal(): Data | null {
     if (!raw) return null
     const d = JSON.parse(raw) as Data
     // Older versions created placeholder bill records; amounts are reserved (圈存) instead now
-    return { ...d, transactions: d.transactions.filter((t) => !(t.billId && t.status === 'estimated')) }
+    return {
+      ...d,
+      transactions: d.transactions.filter((t) => !(t.billId && t.status === 'estimated')),
+      needs: d.needs ?? [],
+      box: d.box ?? [],
+    }
   } catch {
     return null
   }
@@ -123,18 +128,141 @@ function cur(): Data {
   return snap.data
 }
 
+// ---------- photos ----------
+// Kept outside Data (each is a ~100-600KB data URL) and fetched one at a time, then cached.
+const PHOTO_KEY = 'rich-plan:photos:v1' // local mode only
+const photoCache = new Map<string, string>()
+
+function localPhotos(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(PHOTO_KEY) || '{}') as Record<string, string>
+  } catch {
+    return {}
+  }
+}
+
+export async function savePhoto(photo: { data: string; w: number; h: number }): Promise<string> {
+  const id = crypto.randomUUID()
+  photoCache.set(id, photo.data)
+  if (snap.phase === 'local') {
+    try {
+      localStorage.setItem(PHOTO_KEY, JSON.stringify({ ...localPhotos(), [id]: photo.data }))
+    } catch {
+      throw new Error('這台電腦的儲存空間不夠，照片沒有存到')
+    }
+  } else if (ops) {
+    // Not awaited: offline it waits in Firestore's queue like other writes
+    ops.putPhoto(id, photo).catch((err) => setSnap({ error: `照片沒有存到雲端（${message(err)}）` }))
+  }
+  return id
+}
+
+/** Data URL of a photo, "" when missing. */
+export async function getPhoto(id: string): Promise<string> {
+  const hit = photoCache.get(id)
+  if (hit) return hit
+  let data = ''
+  try {
+    data = snap.phase === 'local' ? (localPhotos()[id] ?? '') : ops ? await ops.getPhoto(id) : ''
+  } catch {
+    data = ''
+  }
+  // Cache only hits, so a photo still uploading from the other device can load later
+  if (data) photoCache.set(id, data)
+  return data
+}
+
+/** Delete photos no other record still uses (an expense made from a 需求 shares its photos). */
+function dropPhotos(d: Data, ids: string[] = []) {
+  const used = new Set([...d.transactions, ...d.needs].flatMap((x) => x.photoIds ?? []))
+  const gone = ids.filter((id) => !used.has(id))
+  if (!gone.length) return
+  gone.forEach((id) => photoCache.delete(id))
+  if (snap.phase === 'local') {
+    const all = localPhotos()
+    gone.forEach((id) => delete all[id])
+    localStorage.setItem(PHOTO_KEY, JSON.stringify(all))
+  } else if (ops) {
+    const o = ops
+    Promise.all(gone.map((id) => o.delPhoto(id))).catch(() => {
+      // An unused photo left behind only takes space
+    })
+  }
+}
+
 export const actions = {
-  addTxn(t: Omit<Txn, 'id' | 'createdAt' | 'updatedAt'>) {
+  addTxn(t: Omit<Txn, 'id' | 'createdAt' | 'updatedAt'>): string {
     const now = stamp()
     const txn: Txn = { ...t, id: crypto.randomUUID(), createdAt: now, updatedAt: now }
     commit({ ...cur(), transactions: [...cur().transactions, txn] }, (o) => o.put('transactions', txn))
+    return txn.id
   },
   updateTxn(t: Txn) {
+    const before = cur().transactions.find((x) => x.id === t.id)
     const txn = { ...t, updatedAt: stamp() }
-    commit({ ...cur(), transactions: upsert(cur().transactions, txn) }, (o) => o.put('transactions', txn))
+    const next = { ...cur(), transactions: upsert(cur().transactions, txn) }
+    commit(next, (o) => o.put('transactions', txn))
+    dropPhotos(next, before?.photoIds)
   },
   deleteTxn(id: string) {
-    commit({ ...cur(), transactions: cur().transactions.filter((t) => t.id !== id) }, (o) => o.del('transactions', id))
+    const before = cur().transactions.find((x) => x.id === id)
+    const next = { ...cur(), transactions: cur().transactions.filter((t) => t.id !== id) }
+    commit(next, (o) => o.del('transactions', id))
+    dropPhotos(next, before?.photoIds)
+  },
+  saveNeed(n: Need) {
+    const before = cur().needs.find((x) => x.id === n.id)
+    const next = { ...cur(), needs: upsert(cur().needs, n) }
+    commit(next, (o) => o.put('needs', n))
+    dropPhotos(next, before?.photoIds)
+  },
+  deleteNeed(id: string) {
+    const before = cur().needs.find((x) => x.id === id)
+    const next = { ...cur(), needs: cur().needs.filter((x) => x.id !== id) }
+    commit(next, (o) => o.del('needs', id))
+    dropPhotos(next, before?.photoIds)
+  },
+  /** Bought: write the expense into the need's category and mark it done. */
+  completeNeed(n: Need, buy: { date: string; amount: number; store: string; note: string }) {
+    const now = stamp()
+    const txn: Txn = {
+      id: crypto.randomUUID(),
+      kind: 'expense',
+      date: buy.date,
+      amount: buy.amount,
+      categoryId: n.categoryId,
+      name: n.name,
+      store: buy.store,
+      note: [n.qty > 1 || n.unit !== '個' ? `${n.qty} ${n.unit}` : '', buy.note].filter(Boolean).join('・'),
+      photoIds: n.photoIds,
+      needId: n.id,
+      billId: null,
+      period: null,
+      status: 'confirmed',
+      createdAt: now,
+      updatedAt: now,
+    }
+    const need: Need = { ...n, done: true, txnId: txn.id, boughtDate: buy.date, actualAmount: buy.amount, doneAt: now }
+    const d = cur()
+    commit({ ...d, transactions: [...d.transactions, txn], needs: upsert(d.needs, need) }, (o) =>
+      Promise.all([o.put('transactions', txn), o.put('needs', need)]),
+    )
+  },
+  /** Back to 待購買; the expense written on completion is removed so it is not counted twice. */
+  undoNeed(n: Need) {
+    const d = cur()
+    const hadTxn = !!n.txnId && d.transactions.some((t) => t.id === n.txnId)
+    const need: Need = { ...n, done: false, txnId: null, boughtDate: null, actualAmount: null, doneAt: null }
+    commit({ ...d, transactions: d.transactions.filter((t) => t.id !== n.txnId), needs: upsert(d.needs, need) }, (o) =>
+      Promise.all([hadTxn && n.txnId && o.del('transactions', n.txnId), o.put('needs', need)]),
+    )
+    return hadTxn
+  },
+  saveBox(b: BoxItem) {
+    commit({ ...cur(), box: upsert(cur().box, b) }, (o) => o.put('box', b))
+  },
+  deleteBox(id: string) {
+    commit({ ...cur(), box: cur().box.filter((x) => x.id !== id) }, (o) => o.del('box', id))
   },
   saveBill(b: Bill) {
     commit({ ...cur(), bills: upsert(cur().bills, b) }, (o) => o.put('bills', b))

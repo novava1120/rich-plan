@@ -120,7 +120,8 @@ export function Home() {
             <button key={x.id} type="button" className="list-row" onClick={() => openEntry({ txn: x })}>
               <span className="min-w-0 truncate">
                 <span className="num text-xs text-muted mr-2">{fmtShort(x.date)}</span>
-                {catName(data, x.categoryId)}
+                {x.name || catName(data, x.categoryId)}
+                {x.name && <span className="text-muted"> · {catName(data, x.categoryId)}</span>}
                 {x.note && <span className="text-muted"> · {x.note}</span>}
               </span>
               <span className={`num ${x.kind === 'expense' ? 'text-ink' : 'text-plum'}`}>

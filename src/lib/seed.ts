@@ -84,5 +84,7 @@ export function createSeed(todayStr: string): Data {
     goals: categories
       .filter((c) => c.groupId === 'g-saving')
       .map((c) => ({ id: `goal-${c.id}`, categoryId: c.id, targetAmount: null, targetDate: null, initialAmount: 0 })),
+    needs: [],
+    box: [],
   }
 }

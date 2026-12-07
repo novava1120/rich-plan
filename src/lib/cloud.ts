@@ -5,10 +5,13 @@
 //   users/{uid}/bills/{id}
 //   users/{uid}/transactions/{id}
 //   users/{uid}/goals/{id}
-import { collection, deleteDoc, doc, getDocs, onSnapshot, setDoc, writeBatch, type Firestore, type WriteBatch } from 'firebase/firestore'
+//   users/{uid}/needs/{id}         需求
+//   users/{uid}/box/{id}           需求物資箱
+//   users/{uid}/photos/{id}        compressed JPEG data URLs, read one at a time (not part of Data)
+import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, setDoc, writeBatch, type Firestore, type WriteBatch } from 'firebase/firestore'
 import type { Data, Settings } from './types'
 
-export const LISTS = ['groups', 'categories', 'bills', 'transactions', 'goals'] as const
+export const LISTS = ['groups', 'categories', 'bills', 'transactions', 'goals', 'needs', 'box'] as const
 export type ListKey = (typeof LISTS)[number]
 type Item = { id: string }
 
@@ -34,6 +37,8 @@ export function listenAll(db: Firestore, uid: string, onData: (d: Data | null) =
       bills: lists.bills as Data['bills'],
       transactions: lists.transactions as Data['transactions'],
       goals: lists.goals as Data['goals'],
+      needs: lists.needs as Data['needs'],
+      box: lists.box as Data['box'],
     })
   }
 
@@ -77,6 +82,13 @@ export function cloudOps(db: Firestore, uid: string) {
     put: (k: ListKey, item: Item) => setDoc(ref(k, item.id), withoutId(item)),
     del: (k: ListKey, id: string) => deleteDoc(ref(k, id)),
     putSettings: (settings: Settings) => setDoc(userRef, { version: 1, settings }, { merge: true }),
+    putPhoto: (id: string, photo: { data: string; w: number; h: number }) =>
+      setDoc(doc(db, 'users', uid, 'photos', id), { ...photo, createdAt: new Date().toISOString() }),
+    getPhoto: async (id: string) => {
+      const s = await getDoc(doc(db, 'users', uid, 'photos', id))
+      return s.exists() ? ((s.data() as { data: string }).data ?? '') : ''
+    },
+    delPhoto: (id: string) => deleteDoc(doc(db, 'users', uid, 'photos', id)),
 
     /** Replace everything (first upload, restore from backup). Written in batches of up to 450. */
     async replaceAll(d: Data) {

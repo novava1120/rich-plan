@@ -32,9 +32,17 @@ React 19 + Vite + TypeScript、Tailwind CSS v4、Recharts。雲端用 Firebase�
 - 預估花費（餐食等）：圈存整筆預算；實際累積超過預算時才多扣
 - 首頁兩層清單：每月固定（依繳費日排序）／每月預計花費；欄位：項目｜繳費日｜預估｜實際累積
 
+## 記帳細節與需求（2026-12-07 使用者決定，從 family-wallet 合併）
+- 自己付錢，不用負擔人／付款人；只記「從哪個分類支付」（categoryId）
+- 記一筆多了：名稱、購買通路（全聯／蝦皮…可自填）、活動價（買二送一 → 自動推估單件）、照片（最多 3 張）。Txn 新欄位都是選填，舊資料沒有也沒關係
+- 需求頁（底部選單第 3 格，＋ 改成浮動在右下角）：待購買／已購買／物資箱
+  - 待購買不圈存，只顯示合計；按「完成」→ 記一筆支出到所選分類（txn.needId 連回需求）；「改回待購買」會刪掉那筆支出
+  - 物資箱：常買的東西，按「發需求」帶入資料，金額重填
+- 照片：瀏覽器壓縮成長邊 1000px JPEG，存 `users/{uid}/photos/{id}`（不在 Data 裡，一張一張讀）；備份檔不含照片
+
 ## 雲端（第 2 階段）
 - `src/firebase-config.ts` 的 apiKey 空白 → 本機模式（localStorage）；填了 → 雲端模式，需登入
-- Firestore：`users/{uid}`（settings）＋子集合 groups / categories / bills / transactions / goals；`onSnapshot` 即時同步，`persistentLocalCache` 離線可看可記
+- Firestore：`users/{uid}`（settings）＋子集合 groups / categories / bills / transactions / goals / needs / box（＋ photos）；`onSnapshot` 即時同步，`persistentLocalCache` 離線可看可記
 - 安全規則 `firestore.rules`：只有本人且 UID 在名單內才能讀寫；名單要和 `ALLOWED_UIDS` 一致
 - 不在名單的帳號登入後會顯示 UID，交給 Claude 加入名單
 - 首次登入空帳號：可上傳本機資料或用初始資料（`cloudOps.replaceAll`，分批寫入）
@@ -55,8 +63,10 @@ src/
   lib/bills.ts     固定費用：週期、自動產生紀錄、繳費週期計算
   lib/budget.ts    預算與花費計算
   lib/files.ts     CSV 匯出、備份還原
-  components/      Entry（記帳表單）、ui（共用元件）
-  pages/           Home、Transactions、Charts、Budget、Bills、Savings、Settings
+  lib/shop.ts      購買通路、單位、活動價件數
+  lib/photo.ts     照片壓縮
+  components/      Entry（記帳表單）、Photos（照片）、ui（共用元件）
+  pages/           Home、Transactions、Needs、Charts、Budget、Bills、Savings、Settings
 ```
 
 ## 階段

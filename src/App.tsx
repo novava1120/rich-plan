@@ -5,14 +5,15 @@ import { Entry, type EntryInit } from './components/Entry'
 import { Icon, Sheet } from './components/ui'
 import { Home } from './pages/Home'
 import { Transactions } from './pages/Transactions'
+import { Needs } from './pages/Needs'
 import { Charts } from './pages/Charts'
 import { Budget } from './pages/Budget'
 import { Bills } from './pages/Bills'
 import { Savings } from './pages/Savings'
 import { Settings } from './pages/Settings'
 
-export type Page = 'home' | 'list' | 'charts' | 'budget' | 'bills' | 'savings' | 'settings'
-const PAGES: Page[] = ['home', 'list', 'charts', 'budget', 'bills', 'savings', 'settings']
+export type Page = 'home' | 'list' | 'needs' | 'charts' | 'budget' | 'bills' | 'savings' | 'settings'
+const PAGES: Page[] = ['home', 'list', 'needs', 'charts', 'budget', 'bills', 'savings', 'settings']
 export const PLAN_PAGES: Page[] = ['budget', 'bills', 'savings']
 
 interface AppApi {
@@ -35,6 +36,7 @@ const readHash = (): Page => {
 const SIDE: [Page, string, string][] = [
   ['home', '首頁', 'home'],
   ['list', '明細', 'list'],
+  ['needs', '需求', 'cart'],
   ['charts', '圖表', 'chart'],
   ['budget', '預算', 'plan'],
   ['bills', '固定費用', 'bill'],
@@ -91,6 +93,7 @@ function MainApp() {
   const view = {
     home: <Home />,
     list: <Transactions />,
+    needs: <Needs />,
     charts: <Charts />,
     budget: <Budget />,
     bills: <Bills />,
@@ -142,20 +145,29 @@ function MainApp() {
         </aside>
       </div>
 
+      {/* Phone: 記一筆 button floats above the tab bar */}
+      <button
+        type="button"
+        aria-label="記一筆"
+        onClick={() => openEntry()}
+        className="desk:hidden fixed z-30 right-4 w-13 h-13 rounded-full bg-accent text-on-accent grid place-items-center"
+        style={{ bottom: 'calc(max(10px, env(safe-area-inset-bottom)) + 64px)', right: 'max(16px, env(safe-area-inset-right))' }}
+      >
+        <Icon name="plus" size={26} />
+      </button>
+
       {/* Phone: bottom tab bar */}
       <nav
-        className="desk:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 items-end border-t border-hair bg-card pt-1.5"
+        className="desk:hidden fixed bottom-0 inset-x-0 z-30 grid grid-cols-5 items-end border-t border-hair bg-card pt-2"
         style={{ paddingBottom: 'max(10px, env(safe-area-inset-bottom))' }}
       >
         {([
           ['home', '首頁', 'home'],
           ['list', '明細', 'list'],
+          ['needs', '需求', 'cart'],
         ] as const).map(([p, label, icon]) => (
           <TabBtn key={p} on={tabOn(p)} label={label} icon={icon} onClick={() => go(p)} />
         ))}
-        <button type="button" aria-label="記一筆" onClick={() => openEntry()} className="justify-self-center -mt-5 w-12 h-12 rounded-full bg-accent text-on-accent grid place-items-center">
-          <Icon name="plus" size={24} />
-        </button>
         <TabBtn on={tabOn('charts')} label="圖表" icon="chart" onClick={() => go('charts')} />
         <TabBtn on={tabOn('budget')} label="計畫" icon="plan" onClick={() => go(PLAN_PAGES.includes(page) ? page : 'budget')} />
       </nav>
