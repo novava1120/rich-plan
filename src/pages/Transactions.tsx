@@ -12,7 +12,7 @@ const KIND_TAG = { deposit: '存入', withdraw: '動用' } as const
 
 export function Transactions() {
   const data = useData()
-  const { openEntry } = useApp()
+  const { viewTxn } = useApp()
   const [ym, setYm] = useState(monthOf(today()))
   const [q, setQ] = useState('')
   const [groupId, setGroupId] = useState('all')
@@ -68,7 +68,7 @@ export function Transactions() {
               <span>{fmt(items.filter((t) => t.kind === 'expense').reduce((s, t) => s + t.amount, 0))}</span>
             </div>
             {items.map((t) => (
-              <button key={t.id} type="button" className="list-row" onClick={() => openEntry({ txn: t })}>
+              <button key={t.id} type="button" className="list-row" onClick={() => viewTxn(t.id)}>
                 <span className="min-w-0 flex items-center gap-1.5 flex-wrap">
                   {t.name ? (
                     <>

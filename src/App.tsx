@@ -3,6 +3,7 @@ import { actions, useData, useStore } from './lib/store'
 import { FirstRun, Loading, NotAllowed, SignIn } from './pages/Gate'
 import { Entry, type EntryInit } from './components/Entry'
 import { Icon, Sheet } from './components/ui'
+import { TxnDetail } from './components/TxnDetail'
 import { Home } from './pages/Home'
 import { Transactions } from './pages/Transactions'
 import { Needs } from './pages/Needs'
@@ -20,6 +21,8 @@ interface AppApi {
   page: Page
   go: (p: Page) => void
   openEntry: (init?: EntryInit) => void
+  /** Read-only detail first; editing starts from its button */
+  viewTxn: (id: string) => void
 }
 const AppCtx = createContext<AppApi | null>(null)
 export function useApp(): AppApi {
@@ -77,6 +80,8 @@ function MainApp() {
   }, [])
   const openEntry = useCallback((init?: EntryInit) => setEntry(init ?? {}), [])
   const closeEntry = useCallback(() => setEntry(null), [])
+  const [detailId, setDetailId] = useState<string | null>(null)
+  const viewTxn = useCallback((id: string) => setDetailId(id), [])
 
   useEffect(() => {
     const onHash = () => setPage(readHash())
@@ -104,7 +109,7 @@ function MainApp() {
   const tabOn = (p: Page) => (p === 'budget' ? PLAN_PAGES.includes(page) : p === 'home' ? page === 'home' || page === 'settings' : page === p)
 
   return (
-    <AppCtx.Provider value={{ page, go, openEntry }}>
+    <AppCtx.Provider value={{ page, go, openEntry, viewTxn }}>
       <div className="min-h-dvh desk:grid desk:grid-cols-[210px_minmax(0,1fr)_330px]">
         {/* Desktop side menu */}
         <nav className="hidden desk:flex flex-col gap-1 border-r border-hair px-4 py-6 sticky top-0 h-dvh">
@@ -171,6 +176,18 @@ function MainApp() {
         <TabBtn on={tabOn('charts')} label="圖表" icon="chart" onClick={() => go('charts')} />
         <TabBtn on={tabOn('budget')} label="計畫" icon="plan" onClick={() => go(PLAN_PAGES.includes(page) ? page : 'budget')} />
       </nav>
+
+      {detailId && (
+        <TxnDetail
+          id={detailId}
+          onClose={() => setDetailId(null)}
+          onEdit={() => {
+            const txn = data.transactions.find((t) => t.id === detailId)
+            setDetailId(null)
+            if (txn) openEntry({ txn })
+          }}
+        />
+      )}
 
       {entry && (
         <Sheet title={entry.txn ? '修改紀錄' : '記一筆'} onClose={closeEntry}>

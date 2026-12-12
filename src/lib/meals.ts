@@ -1,4 +1,4 @@
-// 每日餐食 split into 早餐 / 午餐 / 晚餐 / 點心 (one category and one budget; the meal is a tag on each record).
+// 每日餐食 split into 早餐 / 午餐 / 晚餐 / 點心 / 備料 (one category and one budget; the meal is a tag on each record).
 import type { Data, Meal, Txn } from './types'
 
 export const MEAL_CAT = 'c-meal'
@@ -8,6 +8,7 @@ export const MEALS: [Meal, string][] = [
   ['lunch', '午餐'],
   ['dinner', '晚餐'],
   ['snack', '點心'],
+  ['prep', '備料'], // groceries bought now, cooked later
 ]
 
 export const mealLabel = (m: Meal | null | undefined) => MEALS.find(([v]) => v === m)?.[1] ?? '未分餐'

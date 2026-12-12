@@ -9,7 +9,7 @@ import { Icon, levelText } from '../components/ui'
 
 export function Home() {
   const data = useData()
-  const { go, openEntry } = useApp()
+  const { go, openEntry, viewTxn } = useApp()
   const [clock, setClock] = useState(nowTime())
   useEffect(() => {
     const t = setInterval(() => setClock(nowTime()), 20_000)
@@ -117,7 +117,7 @@ export function Home() {
           <p className="text-sm text-muted py-3">還沒有紀錄。點上面任一項輸入實際金額，或按 ＋ 記一筆。</p>
         ) : (
           recent.map((x) => (
-            <button key={x.id} type="button" className="list-row" onClick={() => openEntry({ txn: x })}>
+            <button key={x.id} type="button" className="list-row" onClick={() => viewTxn(x.id)}>
               <span className="min-w-0 truncate">
                 <span className="num text-xs text-muted mr-2">{fmtShort(x.date)}</span>
                 {x.name || catName(data, x.categoryId)}

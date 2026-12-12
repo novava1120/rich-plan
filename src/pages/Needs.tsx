@@ -2,12 +2,14 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { actions, useData } from '../lib/store'
 import { catName, catsOf, groupsOf } from '../lib/budget'
-import { fmtShort, today } from '../lib/dates'
+import { fmtFull, fmtShort, today } from '../lib/dates'
 import { fmt } from '../lib/money'
 import { storeOptions, UNITS } from '../lib/shop'
 import type { BoxItem, Data, Need } from '../lib/types'
 import { ConfirmDelete, Field, NumInput, Sheet } from '../components/ui'
-import { PhotoField, Thumbs, usePhotoPicker } from '../components/Photos'
+import { Gallery, PhotoField, Thumbs, usePhotoPicker } from '../components/Photos'
+import { Row } from '../components/TxnDetail'
+import { useApp } from '../App'
 import { PaymentPicker } from '../components/Payment'
 
 type Tab = 'open' | 'done' | 'box'
@@ -15,6 +17,7 @@ type Open =
   | { k: 'need'; need?: Need; box?: BoxItem }
   | { k: 'done'; need: Need }
   | { k: 'box'; item?: BoxItem }
+  | { k: 'view'; id: string }
   | null
 
 const safeUrl = (u: string) => (/^https?:\/\//i.test(u) ? u : '')
@@ -72,22 +75,7 @@ export function Needs() {
           </p>
           {openList.length === 0 && <p className="text-sm text-muted py-4">目前沒有需求，按右上角「＋ 需求」新增。</p>}
           {openList.map((n) => (
-            <NeedCard key={n.id} data={data} n={n}>
-              <button type="button" className="btn-line text-sm" onClick={() => setOpen({ k: 'need', need: n })}>
-                編輯
-              </button>
-              {!inBox.has(n.name) && (
-                <button
-                  type="button"
-                  className="btn-line text-sm"
-                  onClick={() => {
-                    actions.saveBox(boxFrom(n))
-                    flash('已存到物資箱')
-                  }}
-                >
-                  存到物資箱
-                </button>
-              )}
+            <NeedCard key={n.id} data={data} n={n} onOpen={() => setOpen({ k: 'view', id: n.id })}>
               <button type="button" className="btn text-sm py-2" onClick={() => setOpen({ k: 'done', need: n })}>
                 完成
               </button>
@@ -100,15 +88,7 @@ export function Needs() {
         <>
           {doneList.length === 0 && <p className="text-sm text-muted py-4">還沒有已購買的需求。</p>}
           {doneList.map((n) => (
-            <NeedCard key={n.id} data={data} n={n}>
-              <button
-                type="button"
-                className="btn-line text-sm"
-                onClick={() => flash(actions.undoNeed(n) ? '已改回待購買，對應的花費也已刪除' : '已改回待購買')}
-              >
-                改回待購買
-              </button>
-            </NeedCard>
+            <NeedCard key={n.id} data={data} n={n} onOpen={() => setOpen({ k: 'view', id: n.id })} />
           ))}
         </>
       )}
@@ -173,15 +153,33 @@ export function Needs() {
           }}
         />
       )}
+      {open?.k === 'view' && (
+        <NeedDetail
+          id={open.id}
+          inBox={inBox}
+          onClose={() => setOpen(null)}
+          onEdit={(need) => setOpen({ k: 'need', need })}
+          onComplete={(need) => setOpen({ k: 'done', need })}
+          onFlash={flash}
+          onUndone={() => setTab('open')}
+        />
+      )}
       {open?.k === 'box' && <BoxEditor item={open.item} onClose={() => setOpen(null)} onSaved={flash} />}
     </>
   )
 }
 
-function NeedCard({ data, n, children }: { data: Data; n: Need; children: ReactNode }) {
-  const url = safeUrl(n.url)
+/** Summary card; tap it to see the full detail. Buttons inside do not open the detail. */
+function NeedCard({ data, n, onOpen, children }: { data: Data; n: Need; onOpen: () => void; children?: ReactNode }) {
   return (
-    <section className={`border border-hair bg-card p-3 flex flex-col gap-2 ${n.done ? 'opacity-80' : ''}`}>
+    <section
+      role="button"
+      tabIndex={0}
+      aria-label={`查看「${n.name}」明細`}
+      onClick={onOpen}
+      onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget && onOpen()}
+      className={`border border-hair bg-card p-3 flex flex-col gap-2 cursor-pointer active:bg-wash ${n.done ? 'opacity-80' : ''}`}
+    >
       <div className="row">
         <span className="text-ink min-w-0">
           <span className="tag mr-1.5">{catName(data, n.categoryId)}</span>
@@ -202,15 +200,15 @@ function NeedCard({ data, n, children }: { data: Data; n: Need; children: ReactN
           ) : null}
         </p>
       )}
-      {n.note && <p className="text-sm text-body">{n.note}</p>}
+      {n.note && <p className="text-sm text-body line-clamp-2">{n.note}</p>}
       <Thumbs ids={n.photoIds} />
-      <div className="flex flex-wrap gap-2">
-        {url && (
-          <a className="btn-line text-sm" href={url} target="_blank" rel="noopener noreferrer">
-            開啟網址 ↗
-          </a>
+      <div className="row">
+        <span className="text-xs text-muted">點一下看明細</span>
+        {children && (
+          <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
+            {children}
+          </div>
         )}
-        {children}
       </div>
     </section>
   )
@@ -476,6 +474,148 @@ function BoxEditor({ item, onClose, onSaved }: { item?: BoxItem; onClose: () => 
       >
         {item ? '儲存修改' : '加入物資箱'}
       </button>
+    </Sheet>
+  )
+}
+
+/** Read-only view of one 需求; editing and undo start from its buttons. */
+function NeedDetail({
+  id,
+  inBox,
+  onClose,
+  onEdit,
+  onComplete,
+  onFlash,
+  onUndone,
+}: {
+  id: string
+  inBox: Set<string>
+  onClose: () => void
+  onEdit: (n: Need) => void
+  onComplete: (n: Need) => void
+  onFlash: (msg: string) => void
+  onUndone: () => void
+}) {
+  const data = useData()
+  const { viewTxn } = useApp()
+  const [askUndo, setAskUndo] = useState(false)
+  const n = data.needs.find((x) => x.id === id)
+  if (!n)
+    return (
+      <Sheet title="需求明細" onClose={onClose}>
+        <p className="text-sm text-muted">這個需求已經刪除了。</p>
+      </Sheet>
+    )
+  const url = safeUrl(n.url)
+  const txn = n.txnId ? data.transactions.find((t) => t.id === n.txnId) : undefined
+
+  return (
+    <Sheet title="需求明細" onClose={onClose}>
+      <div className="flex flex-col gap-1 border-b border-ink pb-3">
+        <span className="lbl">{n.done ? '已購買' : '待購買'}</span>
+        <span className="text-ink text-xl">{n.name}</span>
+        <span className="num text-ink text-2xl">
+          {n.done && n.actualAmount != null ? `NT$ ${fmt(n.actualAmount)}` : n.est ? `約 NT$ ${fmt(n.est)}` : <span className="text-muted text-base">還沒填預估金額</span>}
+        </span>
+      </div>
+      <div className="flex flex-col -mt-2">
+        <Row label="從哪個分類">{catName(data, n.categoryId)}</Row>
+        <Row label="數量">{qtyText(n.qty, n.unit)}</Row>
+        {n.done && n.est ? (
+          <Row label="預估金額">
+            <span className="num">NT$ {fmt(n.est)}</span>
+          </Row>
+        ) : null}
+        {n.done && n.boughtDate && (
+          <Row label="購買日期">
+            <span className="num">{fmtFull(n.boughtDate)}</span>
+          </Row>
+        )}
+        {txn?.payment && <Row label="付款方式">{txn.payment}</Row>}
+        {txn?.store && <Row label="購買通路">{txn.store}</Row>}
+        {url && (
+          <Row label="網址">
+            <a className="underline break-all" href={url} target="_blank" rel="noopener noreferrer">
+              {url}
+            </a>
+          </Row>
+        )}
+        {n.note && <Row label="備註">{n.note}</Row>}
+        <Row label="新增日期">
+          <span className="num text-muted">{fmtFull(n.createdAt.slice(0, 10))}</span>
+        </Row>
+      </div>
+
+      <Gallery ids={n.photoIds} />
+
+      <div className="flex flex-col gap-2 mt-auto">
+        {!n.done && (
+          <>
+            <button type="button" className="btn" onClick={() => onComplete(n)}>
+              完成（記入花費）
+            </button>
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" className="btn-line" onClick={() => onEdit(n)}>
+                編輯
+              </button>
+              <button
+                type="button"
+                className="btn-line disabled:opacity-40"
+                disabled={inBox.has(n.name)}
+                onClick={() => {
+                  actions.saveBox(boxFrom(n))
+                  onFlash('已存到物資箱')
+                  onClose()
+                }}
+              >
+                {inBox.has(n.name) ? '已在物資箱' : '存到物資箱'}
+              </button>
+            </div>
+          </>
+        )}
+        {n.done && (
+          <>
+            {txn && (
+              <button
+                type="button"
+                className="btn-line"
+                onClick={() => {
+                  onClose()
+                  viewTxn(txn.id)
+                }}
+              >
+                看這筆花費
+              </button>
+            )}
+            {!askUndo ? (
+              <button type="button" className="text-sm text-muted self-start py-1" onClick={() => setAskUndo(true)}>
+                改回待購買…
+              </button>
+            ) : (
+              <div className="border border-over p-3 flex flex-col gap-2">
+                <span className="text-over text-sm">改回待購買會刪除完成時記入的那筆花費，確定嗎？</span>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    className="btn flex-1"
+                    style={{ background: 'var(--over)', color: 'var(--paper)' }}
+                    onClick={() => {
+                      onFlash(actions.undoNeed(n) ? '已改回待購買，對應的花費也已刪除' : '已改回待購買')
+                      onUndone()
+                      onClose()
+                    }}
+                  >
+                    確定改回
+                  </button>
+                  <button type="button" className="btn-line flex-1" onClick={() => setAskUndo(false)}>
+                    取消
+                  </button>
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </Sheet>
   )
 }

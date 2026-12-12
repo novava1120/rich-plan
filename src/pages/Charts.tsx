@@ -207,7 +207,7 @@ export function Charts() {
   )
 }
 
-const MEAL_COLORS: Record<string, string> = { breakfast: 'var(--c3)', lunch: 'var(--c1)', dinner: 'var(--c2)', snack: 'var(--c5)', none: 'var(--c6)' }
+const MEAL_COLORS: Record<string, string> = { breakfast: 'var(--c3)', lunch: 'var(--c1)', dinner: 'var(--c2)', snack: 'var(--c5)', prep: 'var(--c4)', none: 'var(--c6)' }
 
 /** 每日餐食 split by meal: bars per period (stacked) and this period's table. */
 function MealView({ data, pt, start, end, current }: { data: Data; pt: PT; start: string; end: string; current: string }) {
@@ -281,7 +281,7 @@ function MealView({ data, pt, start, end, current }: { data: Data; pt: PT; start
         </ResponsiveContainer>
       </div>
       <p className="text-xs text-muted">
-        記「每日餐食」時選早餐／午餐／晚餐／點心。預算仍是整個「每日餐食」一起算。
+        記「每日餐食」時選早餐／午餐／晚餐／點心／備料（先買、還沒煮的食材）。預算仍是整個「每日餐食」一起算。
         {hasNone || seriesHasNone ? '「未分餐」是加入餐別之前記的，點明細那筆就能補選。' : ''}
       </p>
     </section>

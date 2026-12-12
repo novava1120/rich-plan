@@ -147,3 +147,25 @@ export function PhotoField({ picker }: { picker: PhotoPicker }) {
     </div>
   )
 }
+
+/** Photos shown full width (detail pages); tap one to see it on its own. */
+export function Gallery({ ids }: { ids?: string[] }) {
+  const [open, setOpen] = useState<string | null>(null)
+  if (!ids?.length) return null
+  return (
+    <>
+      <div className="flex flex-col gap-2">
+        {ids.map((id) => (
+          <button key={id} type="button" aria-label="放大照片" onClick={() => setOpen(id)} className="border border-hair">
+            <Img id={id} className="block w-full h-auto min-h-24" />
+          </button>
+        ))}
+      </div>
+      {open && (
+        <Sheet title="照片" onClose={() => setOpen(null)}>
+          <Img id={open} className="block w-full h-auto" />
+        </Sheet>
+      )}
+    </>
+  )
+}
