@@ -20,10 +20,11 @@ createRoot(root).render(
   </StrictMode>,
 )
 
-// Offline support for the home-screen app (production build only)
+// Offline support for the home-screen app (production build only).
+// updateViaCache none: always check sw.js itself with the server, so a new deploy is picked up right away.
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => {
+    navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, { updateViaCache: 'none' }).catch(() => {
       // Works without it; the app just needs a connection to open
     })
   })

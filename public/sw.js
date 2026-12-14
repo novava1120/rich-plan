@@ -1,9 +1,11 @@
 // Rich Plan service worker: lets the home-screen app open without a connection.
 // Data itself is cached by Firestore; this only caches the app's own files.
-// - Pages: network first (always get the newest version), cached copy when offline
+// - Pages: network first (always get the newest version), cached copy when offline.
+//   GitHub Pages sends max-age=600, so the page is re-checked with the server (ETag, cheap 304)
+//   instead of reusing the browser copy; otherwise a new deploy could take up to 10 minutes to show.
 // - Built files (/assets/, names change on every build): cache first
 // - Other sites (Firebase, Google, fonts) are not touched
-const CACHE = 'rich-plan-v1'
+const CACHE = 'rich-plan-v2'
 const SHELL = ['./', './manifest.webmanifest', './icon-192.png', './favicon.svg']
 
 self.addEventListener('install', (event) => {
@@ -27,7 +29,7 @@ self.addEventListener('fetch', (event) => {
 
   if (req.mode === 'navigate') {
     event.respondWith(
-      fetch(req)
+      fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' })
         .then((res) => {
           const copy = res.clone()
           caches.open(CACHE).then((c) => c.put('./', copy))

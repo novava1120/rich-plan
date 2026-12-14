@@ -1,5 +1,20 @@
 # 進度紀錄
 
+## 2026-12-14 22:50（台灣時間）— Claude Code
+### 完成
+- 查出 push 後電腦重整看不到新版的原因：Rich Plan 有 service worker（family-wallet 沒有），抓頁面時沿用瀏覽器快取，而 GitHub Pages 設定 max-age=600，最久要等 10 分鐘
+- 修正：sw.js 抓頁面改用 cache: no-cache（每次向伺服器確認，有 ETag 很省流量）、CACHE 改 v2；註冊時 updateViaCache: none
+- vite preview 實測 service worker v2 正常接管、頁面正常
+
+### 未完成 / 卡住
+- 尚未 push；上線後第一次開啟仍由舊 service worker 處理，第二次開啟起生效
+
+### 下一步
+- 使用者同意後 push
+
+### 需要人類決策
+- push 上線
+
 ## 2026-12-14 22:30（台灣時間）— Claude Code
 ### 完成
 - 首頁新增每月花費日曆（參考 family-wallet）：每天顯示支出合計、今天加框、切換月份、這個月花費合計；點日子看當天紀錄，再點一筆看明細

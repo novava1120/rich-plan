@@ -67,7 +67,7 @@ React 19 + Vite + TypeScript、Tailwind CSS v4、Recharts。雲端用 Firebase�
 ## 部署與 PWA（第 3 階段）
 - 網址：https://novava1120.github.io/rich-plan/（repo `novava1120/rich-plan`，push 到 main 由 `.github/workflows/deploy.yml` 自動部署）
 - `vite.config.ts`：build／preview 時 base 為 `/rich-plan/`；dev 維持 `/`
-- PWA：`public/manifest.webmanifest`、`public/sw.js`（自寫，只快取網站檔案；資料離線由 Firestore 負責）、圖示 `public/icon-*.png`、`apple-touch-icon.png`
+- PWA：`public/manifest.webmanifest`、`public/sw.js`（自寫，只快取網站檔案；資料離線由 Firestore 負責；頁面一律 `cache: no-cache` 向伺服器確認，因 GitHub Pages 有 max-age=600，否則新版要等 10 分鐘；改 sw.js 時把 CACHE 版本號加 1）、圖示 `public/icon-*.png`、`apple-touch-icon.png`
 - Firebase 授權網域需加 `novava1120.github.io`
 
 ## 結構
