@@ -84,6 +84,8 @@ export function Home() {
         </div>
       </section>
 
+      <SpendCalendar />
+
       <section className="box gap-0 px-0 py-0">
         <PlanTable title="每月固定" rows={fixed} onPick={enter} fixedMode />
         {later.length > 0 && (
@@ -104,8 +106,6 @@ export function Home() {
           </button>
         )}
       </section>
-
-      <SpendCalendar />
 
       <section className="flex flex-col">
         <div className="row pb-1">
