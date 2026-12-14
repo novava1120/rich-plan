@@ -52,6 +52,10 @@ React 19 + Vite + TypeScript、Tailwind CSS v4、Recharts。雲端用 Firebase�
 - 點記帳（明細頁、首頁最近記帳）或需求卡片 → 先開唯讀明細（`TxnDetail`、`NeedDetail`），照片全寬、可點放大；按「編輯」才進表單，避免誤按
 - 需求卡片只留「完成」按鈕；編輯、存到物資箱、改回待購買（需二次確認）都在明細裡
 
+## 首頁日曆（2026-12-14，參考 family-wallet）
+- 首頁「最近記帳」上方：每月日曆（SUN–SAT），每天顯示當天支出合計（只算支出，不含存入／動用存款），今天加框；可切換月份、回到本月
+- 點有花費的日子 → 列出當天紀錄 → 點一筆看明細（`components/SpendCalendar.tsx`）
+
 ## 雲端（第 2 階段）
 - `src/firebase-config.ts` 的 apiKey 空白 → 本機模式（localStorage）；填了 → 雲端模式，需登入
 - Firestore：`users/{uid}`（settings）＋子集合 groups / categories / bills / transactions / goals / needs / box（＋ photos）；`onSnapshot` 即時同步，`persistentLocalCache` 離線可看可記

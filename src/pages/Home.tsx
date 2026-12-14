@@ -6,6 +6,7 @@ import { billMissing } from '../lib/bills'
 import { fmtFull, fmtShort, monthOf, nowTime, today } from '../lib/dates'
 import { fmt } from '../lib/money'
 import { Icon, levelText } from '../components/ui'
+import { SpendCalendar } from '../components/SpendCalendar'
 
 export function Home() {
   const data = useData()
@@ -103,6 +104,8 @@ export function Home() {
           </button>
         )}
       </section>
+
+      <SpendCalendar />
 
       <section className="flex flex-col">
         <div className="row pb-1">
