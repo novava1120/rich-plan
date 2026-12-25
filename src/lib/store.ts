@@ -190,6 +190,40 @@ function dropPhotos(d: Data, ids: string[] = []) {
   }
 }
 
+/** Every photo id still used by a 記帳 or 需求. */
+export function allPhotoIds(d: Data): string[] {
+  return [...new Set([...d.transactions, ...d.needs].flatMap((x) => x.photoIds ?? []))]
+}
+
+/** Photos for a backup as { id: dataUrl }; ids with no saved photo are skipped. */
+export async function collectPhotos(ids: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {}
+  for (const id of ids) {
+    const data = await getPhoto(id)
+    if (data) out[id] = data
+  }
+  return out
+}
+
+/** Put photos from a backup back: localStorage in local mode, Firestore in cloud mode. */
+export async function restorePhotos(photos: Record<string, string>): Promise<void> {
+  const entries = Object.entries(photos)
+  if (!entries.length) return
+  if (snap.phase === 'local') {
+    try {
+      localStorage.setItem(PHOTO_KEY, JSON.stringify({ ...localPhotos(), ...photos }))
+    } catch {
+      throw new Error('這台電腦的儲存空間不夠，照片沒有還原')
+    }
+    return
+  }
+  if (!ops) return
+  for (const [id, data] of entries) {
+    photoCache.set(id, data)
+    await ops.putPhoto(id, { data, w: 0, h: 0 })
+  }
+}
+
 export const actions = {
   addTxn(t: Omit<Txn, 'id' | 'createdAt' | 'updatedAt'>): string {
     const now = stamp()

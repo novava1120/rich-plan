@@ -41,13 +41,20 @@ export function exportCsv(data: Data, from: string, to: string) {
   download(`rich-plan-${from}_${to}.csv`, '﻿' + lines.join('\r\n'), 'text/csv;charset=utf-8')
 }
 
-export function exportBackup(data: Data, todayStr: string) {
-  download(`rich-plan-backup-${todayStr}.json`, JSON.stringify(data, null, 2), 'application/json')
+/** Backup file: all records plus photos as { photoId: dataUrl } (empty when left out). */
+export interface BackupFile {
+  data: Data
+  photos: Record<string, string>
 }
 
-export function parseBackup(text: string): Data {
-  const d = JSON.parse(text) as Data
+export function exportBackup(data: Data, photos: Record<string, string>, todayStr: string) {
+  // Photos go inside the same file so a restore brings them back too
+  download(`rich-plan-backup-${todayStr}.json`, JSON.stringify({ ...data, photos }), 'application/json')
+}
+
+export function parseBackup(text: string): BackupFile {
+  const { photos, ...d } = JSON.parse(text) as Data & { photos?: Record<string, string> }
   if (d?.version !== 1 || !Array.isArray(d.transactions) || !Array.isArray(d.categories)) throw new Error('不是 Rich Plan 的備份檔')
   // Backups made before 需求 existed
-  return { ...d, needs: d.needs ?? [], box: d.box ?? [] }
+  return { data: { ...d, needs: d.needs ?? [], box: d.box ?? [] }, photos: photos ?? {} }
 }

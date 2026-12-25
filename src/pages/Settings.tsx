@@ -1,12 +1,12 @@
 import { useRef, useState } from 'react'
-import { actions, auth, useData, useStore } from '../lib/store'
+import { actions, allPhotoIds, auth, collectPhotos, restorePhotos, useData, useStore } from '../lib/store'
 import { maskEmail } from '../utils/masking'
 import { catsOf, expenseCats, groupsOf } from '../lib/budget'
 import { addMonths, monthOf, today } from '../lib/dates'
 import { fmt } from '../lib/money'
-import { exportBackup, exportCsv, parseBackup } from '../lib/files'
+import { exportBackup, exportCsv, parseBackup, type BackupFile } from '../lib/files'
 import { ConfirmDelete, Field, Icon, NumInput, Seg, Sheet } from '../components/ui'
-import type { Category, Data, Theme } from '../lib/types'
+import type { Category, Theme } from '../lib/types'
 
 export function Settings() {
   const data = useData()
@@ -16,7 +16,9 @@ export function Settings() {
   const [editing, setEditing] = useState<Category | null>(null)
   const [from, setFrom] = useState(`${addMonths(monthOf(t), -11)}-01`)
   const [to, setTo] = useState(t)
-  const [restore, setRestore] = useState<{ data?: Data; error?: string } | null>(null)
+  const [restore, setRestore] = useState<{ data?: BackupFile; error?: string; note?: string } | null>(null)
+  const [withPhotos, setWithPhotos] = useState(true)
+  const [backupBusy, setBackupBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const newCat = (groupId: string): Category => ({
@@ -118,9 +120,28 @@ export function Settings() {
         <p className="text-sm text-muted">
           {phase === 'local' ? '目前是本機模式：資料只存在這台電腦的這個瀏覽器，建議定期下載備份。' : '資料存在雲端，手機和電腦會自動同步。備份檔可以留一份在自己電腦上。'}
         </p>
+        <label className="flex items-center gap-2 text-sm text-ink">
+          <input type="checkbox" checked={withPhotos} onChange={(e) => setWithPhotos(e.target.checked)} />
+          包含照片（檔案會比較大）
+        </label>
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className="btn-line text-sm" onClick={() => exportBackup(data, t)}>
-            下載備份
+          <button
+            type="button"
+            className="btn-line text-sm disabled:opacity-40"
+            disabled={backupBusy}
+            onClick={async () => {
+              setBackupBusy(true)
+              try {
+                const photos = withPhotos ? await collectPhotos(allPhotoIds(data)) : {}
+                exportBackup(data, photos, t)
+              } catch (err) {
+                setRestore({ error: `照片讀取失敗：${err instanceof Error ? err.message : String(err)}` })
+              } finally {
+                setBackupBusy(false)
+              }
+            }}
+          >
+            {backupBusy ? '打包中…' : '下載備份'}
           </button>
           <button type="button" className="btn-line text-sm" onClick={() => fileRef.current?.click()}>
             從備份還原
@@ -137,7 +158,12 @@ export function Settings() {
             e.target.value = ''
             if (!file) return
             try {
-              setRestore({ data: parseBackup(await file.text()) })
+              const parsed = parseBackup(await file.text())
+              const missing = allPhotoIds(parsed.data).filter((id) => !parsed.photos[id]).length
+              setRestore({
+                data: parsed,
+                note: missing ? `有 ${missing} 張照片不在這份備份裡，對應的紀錄會顯示「讀不到」。` : undefined,
+              })
             } catch (err) {
               setRestore({ error: err instanceof Error ? err.message : '檔案讀取失敗' })
             }
@@ -146,15 +172,25 @@ export function Settings() {
         {restore?.error && <p className="text-sm text-over">還原失敗：{restore.error}</p>}
         {restore?.data && (
           <div className="border border-over p-3 flex flex-col gap-2 text-sm">
-            <span className="text-over">備份裡有 {restore.data.transactions.length} 筆紀錄。還原會覆蓋目前所有資料，無法復原。</span>
+            <span className="text-over">
+              備份裡有 {restore.data.data.transactions.length} 筆紀錄、{Object.keys(restore.data.photos).length} 張照片。還原會覆蓋目前所有資料，無法復原。
+            </span>
+            {restore.note && <span className="text-muted">{restore.note}</span>}
             <div className="flex gap-2">
               <button
                 type="button"
                 className="btn flex-1"
                 style={{ background: 'var(--over)', color: 'var(--paper)' }}
-                onClick={() => {
-                  if (restore.data) actions.replaceAll(restore.data)
+                onClick={async () => {
+                  const b = restore.data
+                  if (!b) return
                   setRestore(null)
+                  actions.replaceAll(b.data)
+                  try {
+                    await restorePhotos(b.photos)
+                  } catch (err) {
+                    setRestore({ error: err instanceof Error ? err.message : String(err) })
+                  }
                 }}
               >
                 確定還原

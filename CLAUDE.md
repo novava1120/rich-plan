@@ -56,6 +56,10 @@ React 19 + Vite + TypeScript、Tailwind CSS v4、Recharts。雲端用 Firebase�
 - 首頁「存款合計」下方、「每月固定／每月預計花費」上方（2026-12-14 使用者要求對調）：每月日曆（SUN–SAT），每天顯示當天支出合計（只算支出，不含存入／動用存款），今天加框；可切換月份、回到本月
 - 點有花費的日子 → 列出當天紀錄 → 點一筆看明細（`components/SpendCalendar.tsx`）
 
+## 備份（2026-12-25）
+- 「下載備份」預設包含照片：備份 JSON 的 `photos` 欄位為 `{ 照片id: dataUrl }`，檔案較大；可取消勾選
+- 還原時：先還原紀錄，再寫回照片（本機寫 localStorage、雲端寫 `users/{uid}/photos`）；備份沒帶到的照片會在還原前提醒
+
 ## 雲端（第 2 階段）
 - `src/firebase-config.ts` 的 apiKey 空白 → 本機模式（localStorage）；填了 → 雲端模式，需登入
 - Firestore：`users/{uid}`（settings）＋子集合 groups / categories / bills / transactions / goals / needs / box（＋ photos）；`onSnapshot` 即時同步，`persistentLocalCache` 離線可看可記
@@ -67,7 +71,7 @@ React 19 + Vite + TypeScript、Tailwind CSS v4、Recharts。雲端用 Firebase�
 ## 部署與 PWA（第 3 階段）
 - 網址：https://novava1120.github.io/rich-plan/（repo `novava1120/rich-plan`，push 到 main 由 `.github/workflows/deploy.yml` 自動部署）
 - `vite.config.ts`：build／preview 時 base 為 `/rich-plan/`；dev 維持 `/`
-- PWA：`public/manifest.webmanifest`、`public/sw.js`（自寫，只快取網站檔案；資料離線由 Firestore 負責；頁面一律 `cache: no-cache` 向伺服器確認，因 GitHub Pages 有 max-age=600，否則新版要等 10 分鐘；改 sw.js 時把 CACHE 版本號加 1）、圖示 `public/icon-*.png`、`apple-touch-icon.png`
+- PWA：`public/manifest.webmanifest`、`public/sw.js`（自寫，快取網站檔案與 Google 字型（`rich-plan-fonts-v1`，字型檔 cache first、樣式表 network first）；資料離線由 Firestore 負責；頁面一律 `cache: no-cache` 向伺服器確認，因 GitHub Pages 有 max-age=600，否則新版要等 10 分鐘；改 sw.js 時把 CACHE 版本號加 1）、圖示 `public/icon-*.png`、`apple-touch-icon.png`
 - Firebase 授權網域需加 `novava1120.github.io`
 
 ## 結構
